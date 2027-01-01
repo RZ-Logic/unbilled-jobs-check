@@ -49,7 +49,7 @@ def review_csv(review: Review) -> str:
         + [" ".join(code for code in job.reasons if code not in HOLDING)]
         + [" ".join(words.REASONS[code] for code in job.reasons)]
         + [safe_cell("; ".join(f"{number} ({state})" for number, state in job.invoices))]
-        + [safe_cell("; ".join(job.invoiced_later) if job.to_bill else "")]
+        + [safe_cell("; ".join(job.invoiced_later))]
         for job in review.jobs
     ]
     return _table(heads, rows)
@@ -92,11 +92,15 @@ def as_dict(review: Review, currency: str) -> dict:
                     for code, invoices in job.reasons.items()
                 ],
                 "invoices": [{"invoice": number, "state": state} for number, state in job.invoices],
-                "invoiced_later": job.invoiced_later if job.to_bill else [],
+                "invoiced_later": job.invoiced_later,
             }
             for job in review.jobs
         ],
         "customers_with_loose_invoices": [vars(customer) for customer in review.customers],
+        "invoiced_later_without_job": [
+            {"firm": firm, "customer": customer, "invoice": invoice}
+            for firm, customer, invoice in review.later_without_job
+        ],
         "problems": [vars(problem) for problem in review.problems],
         "control_totals": {"invoice_money": review.invoice_money, "rows": review.rows},
     }

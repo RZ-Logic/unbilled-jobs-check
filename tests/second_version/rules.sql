@@ -218,6 +218,7 @@ WITH coded AS (
            COALESCE(i.job, '')      AS job,
            read_cents(i.total_text) AS total,
            read_cents(i.tax_text)   AS tax,
+           i.tax_text IS NOT NULL AND read_cents(i.tax_text) IS NULL AS tax_unread,
            r.first_row,
            CASE
                WHEN i.first_code IS NOT NULL THEN i.first_code
@@ -262,6 +263,7 @@ SELECT invoice_id,
        MIN(invoice)          AS invoice,
        COUNT(*)              AS row_count,     -- more than one means conflicting rows
        MIN(total)            AS total,
+       MIN(tax)              AS tax,
        MAX(job <> '')        AS has_job,
        MAX(code IS NOT NULL) AS row_problem,
        -- Rule 3.8 is for a void invoice with nothing wrong on its own row.
@@ -373,6 +375,7 @@ SELECT invoice_id,
        MAX(type = 'tax')   AS has_tax_line,
        MAX(amount IS NULL) AS unread,
        SUM(amount)         AS amount,
+       SUM(CASE WHEN type = 'tax' THEN amount END) AS tax_amount,
        SUM(MAX(amount, 0)) AS above_zero
 FROM invoice_line
 GROUP BY invoice_id;
@@ -407,27 +410,35 @@ WITH tested AS (
                    WHERE c.invoice_id = i.invoice_id
                      AND c.job <> '' AND l.job <> '' AND l.job <> c.job
                      AND l.type <> 'tax') AS job_conflict,
-           -- Does the invoice clearly add up: one row, every amount readable, and the
-           -- lines, tax included, equal to the total? No lines add up to zero.
-           -- Without a lines file there is nothing to compare.
-           NOT (SELECT yes FROM has_lines)
-           OR (i.row_count = 1
-               AND i.total IS NOT NULL
-               AND COALESCE(s.unread, 0) = 0
-               AND i.total = COALESCE(s.amount, 0) + COALESCE(x.amount, 0)) AS adds_up
+           -- Does the invoice clearly add up (rule 6.2): one row, every amount readable,
+           -- and the lines, tax included, equal to the total? No lines add up to zero.
+           -- Without a lines file there are no lines to compare with the total, but rows
+           -- that conflict and a total that cannot be read still count.
+           i.row_count = 1
+           AND i.total IS NOT NULL
+           AND (NOT (SELECT yes FROM has_lines)
+                OR (COALESCE(s.unread, 0) = 0
+                    AND i.total = COALESCE(s.amount, 0) + COALESCE(x.amount, 0))) AS adds_up,
+           -- Do the tax lines differ from the tax column? No tax lines add up to zero. A
+           -- column that is missing, blank or unreadable gives nothing to compare. Tax kept
+           -- on the invoice row counts as a tax line here too.
+           (SELECT yes FROM has_lines)
+           AND i.tax IS NOT NULL
+           AND i.tax <> COALESCE(s.tax_amount, 0) + COALESCE(x.amount, 0) AS tax_differs
     FROM invoice i
     LEFT JOIN line_sum s ON s.invoice_id = i.invoice_id
     LEFT JOIN row_tax x  ON x.invoice_id = i.invoice_id
 )
-SELECT invoice_id, firm, is_void, has_job, adds_up,
-       -- The last two are tested only when nothing else is wrong. Both can apply, and then
-       -- the first one is shown here; adds_up still tells whether the second does.
+SELECT invoice_id, firm, row_count, is_void, has_job, adds_up,
+       -- The last three are tested only when nothing else is wrong. The first of them can
+       -- apply together with either of the others, and then only the first is shown here.
        CASE
            WHEN row_problem  THEN 'OWN_PROBLEM'
            WHEN is_void      THEN NULL                                       -- rule 3.8
            WHEN line_problem THEN 'LINE_HAS_PROBLEM'
            WHEN job_conflict THEN 'JOB_CONFLICT'
            WHEN NOT adds_up  THEN 'NOT_TIED'
+           WHEN tax_differs  THEN 'TAX_DIFFERS'
        END AS held_code
 FROM tested;
 
@@ -562,7 +573,10 @@ step_2 AS (
 SELECT step_2.*,
        left_to_post - in_draft               AS open_amount,                 -- rule 5.3
        MAX(0, net_posted - should_be_billed) AS billed_above_price,          -- rule 5.4
-       MAX(0, net_draft - left_to_post)      AS draft_above_price,           -- rule 5.5
+       -- Rule 5.5: how much 5.4 would grow if the drafts were posted. A posted credit keeps
+       -- its minus sign, so a draft that only bills it again is not too much.
+       MAX(0, MAX(0, net_posted + net_draft - should_be_billed)
+              - MAX(0, net_posted - should_be_billed)) AS draft_above_price,
        short_form(job)                       AS short_number                 -- section 1
 FROM step_2;
 
@@ -587,20 +601,6 @@ SELECT v.invoice_id, v.firm, l.job
 FROM invoice_verdict v
 JOIN invoice_line l ON l.invoice_id = v.invoice_id
 WHERE v.held_code IS NOT NULL AND l.job <> '' AND l.type <> 'tax';
-
--- Held-back invoices that may be for any finished job of the customer: they name no job
--- at all, or have a line that is not tax without a job number, or do not clearly add up,
--- whatever else is wrong with them.
-CREATE TEMP TABLE held_for_any_job AS
-SELECT v.invoice_id
-FROM invoice_verdict v
-WHERE v.held_code IS NOT NULL
-  AND (NOT v.adds_up
-       OR NOT EXISTS (SELECT 1 FROM held_name h WHERE h.invoice_id = v.invoice_id)
-       OR (NOT v.has_job
-           AND EXISTS (SELECT 1 FROM invoice_line l
-                       WHERE l.invoice_id = v.invoice_id
-                         AND l.job = '' AND l.type <> 'tax')));
 
 -- Lines with no invoice to hang on. They touch the job they name, unless they are tax.
 CREATE TEMP TABLE stray_line AS
@@ -658,6 +658,88 @@ UNION
 SELECT l.row_no, l.amount, s.firm, s.job, s.customer_key
 FROM stray_line l
 JOIN similar_job s ON s.firm = l.firm AND s.cell = l.job;
+
+-- Too much for one job: what the unusable rows show for each job, by its exact number.
+CREATE TEMP TABLE shown_money AS
+WITH held_part (invoice_id, firm, job, amount) AS (
+    SELECT v.invoice_id, v.firm,
+           CASE WHEN l.job <> '' THEN l.job ELSE c.job END,                  -- rule 4.1
+           l.amount
+    FROM invoice_verdict v
+    JOIN invoice_checked c ON c.invoice_id = v.invoice_id
+    JOIN invoice_line l    ON l.invoice_id = v.invoice_id
+    WHERE v.held_code IS NOT NULL AND v.row_count = 1 AND l.type <> 'tax'
+    UNION ALL
+    -- Rule 4.3: without a lines file the invoice is one line. If its tax cannot be read,
+    -- the whole total counts.
+    SELECT v.invoice_id, v.firm, c.job, c.total - COALESCE(c.tax, 0)
+    FROM invoice_verdict v
+    JOIN invoice_checked c ON c.invoice_id = v.invoice_id
+    WHERE v.held_code IS NOT NULL AND v.row_count = 1
+      AND NOT (SELECT yes FROM has_lines)
+),
+shown (firm, job, amount) AS (
+    -- Negative lines count, but one invoice never takes away from what another one shows.
+    -- SUM leaves out the amounts that cannot be read.
+    SELECT firm, job, MAX(0, SUM(amount))
+    FROM held_part
+    GROUP BY invoice_id, firm, job
+    UNION ALL
+    SELECT firm, job, amount
+    FROM stray_line
+    WHERE amount > 0
+)
+SELECT firm, job, SUM(amount) AS amount
+FROM shown
+GROUP BY firm, job;
+
+-- The customers a held-back invoice is made out to. If none of its rows shows one, the
+-- customers of the finished jobs it touches by number stand in, because nobody else is known.
+CREATE TEMP TABLE held_made_out_to AS
+SELECT v.invoice_id, v.firm, c.customer_key
+FROM invoice_verdict v
+JOIN invoice_checked c ON c.invoice_id = v.invoice_id
+WHERE v.held_code IS NOT NULL AND c.customer_key <> ''
+UNION
+SELECT t.invoice_id, t.firm, t.customer_key
+FROM held_touch t
+WHERE NOT EXISTS (SELECT 1 FROM invoice_checked c
+                  WHERE c.invoice_id = t.invoice_id AND c.customer_key <> '');
+
+-- The customers for whom a held-back invoice or an unusable line touches every finished job.
+CREATE TEMP TABLE any_job_of AS
+-- Money on an invoice to this customer may be for another job: the invoice does not clearly
+-- add up, or names no job at all, or has a line that is not tax without a job number, or
+-- names a listed job, finished or not, of a customer other than this one.
+SELECT m.firm, m.customer_key
+FROM held_made_out_to m
+JOIN invoice_verdict v ON v.invoice_id = m.invoice_id
+WHERE NOT v.adds_up
+   OR NOT EXISTS (SELECT 1 FROM held_name h WHERE h.invoice_id = m.invoice_id)
+   OR (NOT v.has_job
+       AND EXISTS (SELECT 1 FROM invoice_line l
+                   WHERE l.invoice_id = m.invoice_id
+                     AND l.job = '' AND l.type <> 'tax'))
+   OR EXISTS (SELECT 1
+              FROM held_name h
+              JOIN listed_job j ON j.firm = h.firm AND j.job = h.job
+              WHERE h.invoice_id = m.invoice_id
+                AND j.customer_key <> m.customer_key)
+UNION
+-- What is missing on an invoice that does not add up may be for any job of the customers
+-- whose jobs it names, also if it is made out to somebody else.
+SELECT t.firm, t.customer_key
+FROM held_touch t
+JOIN invoice_verdict v ON v.invoice_id = t.invoice_id
+WHERE NOT v.adds_up
+UNION
+-- More than the job has room for. A draft credit makes no room, because it may never be
+-- posted. The rows behind it touch the job by its number, so rule 7.2 has their money.
+SELECT j.firm, j.customer_key
+FROM shown_money s
+JOIN job_money j ON j.firm = s.firm AND j.job = s.job
+WHERE s.amount > 0
+  AND j.net_posted + MAX(j.net_draft, 0) + s.amount > j.should_be_billed;
 
 -- Rows with the wrong number of cells or a blank firm: any cell may be a job number,
 -- or the name of a customer, and the job may be in any firm.
@@ -722,6 +804,7 @@ FROM job_money j
 JOIN live_line l ON l.firm = j.firm AND l.job = j.job
 WHERE j.left_to_post > 0 AND l.type = 'credit' AND l.amount <> 0
 UNION
+-- Rule 6.1: only a lines file has these two types, so without one the check never runs.
 SELECT j.firm, j.job, 'DEPOSIT_NOT_FOUND'
 FROM job_money j
 JOIN live_line l ON l.firm = j.firm AND l.job = j.job
@@ -756,9 +839,8 @@ JOIN job_money j ON j.firm = b.firm AND j.job = b.job
 WHERE j.open_amount > 0
 UNION
 SELECT j.firm, j.job, 'PROBLEM_INVOICE'
-FROM held_for_any_job h
-JOIN invoice_checked c ON c.invoice_id = h.invoice_id
-JOIN job_money j       ON j.firm = c.firm AND j.customer_key = c.customer_key
+FROM any_job_of a
+JOIN job_money j ON j.firm = a.firm AND j.customer_key = a.customer_key
 WHERE j.open_amount > 0
 UNION
 -- This job is on an invoice to another customer: always listed.
@@ -857,12 +939,15 @@ WHERE bucket = 'waiting' AND open_amount > 0;
 
 -- Rule 7.2: what a held-back invoice may be worth, the larger of its totals and its
 -- lines, tax included, amounts above zero only. NULL if an amount on it cannot be read.
--- Without a lines file there are no lines to add, and the tax column is not looked at.
+-- Without a lines file there are no lines to add. A tax cell that cannot be read then makes
+-- it NULL too, because it might have been below zero.
 CREATE TEMP TABLE held_value AS
 WITH row_sum AS (
     SELECT invoice_id,
-           SUM(MAX(total, 0)) AS above_zero,
-           MAX(total IS NULL) AS unread
+           -- Tax below zero means that the work is more than the total.
+           SUM(MAX(total - MIN(COALESCE(tax, 0), 0), 0)) AS above_zero,
+           MAX(total IS NULL
+               OR (tax_unread AND NOT (SELECT yes FROM has_lines))) AS unread
     FROM invoice_checked
     WHERE invoice_id IS NOT NULL
     GROUP BY invoice_id

@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Python-3.10_to_3.14-0B1220?style=for-the-badge" alt="Python 3.10 to 3.14">
   <img src="https://img.shields.io/badge/Packages_to_install-none-0B1220?style=for-the-badge" alt="Packages to install: none">
   <img src="https://img.shields.io/badge/AI_inside-none-0B1220?style=for-the-badge" alt="AI inside: none">
-  <img src="https://img.shields.io/badge/Status-v0.1.0_portfolio_piece-F5A524?style=for-the-badge" alt="Status: v0.1.0, portfolio piece">
+  <img src="https://img.shields.io/badge/Status-v0.1.1_portfolio_piece-F5A524?style=for-the-badge" alt="Status: v0.1.1, portfolio piece">
 </p>
 
 <p align="center">
@@ -159,9 +159,10 @@ On invented data, yes. It has not been tried on real data. Details and how to re
 | A second version of the rules in SQL, compared on 40,000 random datasets | same answer on all of them, after unclear rules were rewritten |
 | Rules broken on purpose, one at a time, to see whether the tests notice | 41 of 45 breaks noticed on the first run, all written in a separate session that had not seen the tests; the 4 misses now have tests |
 | Reviews before publishing: logic, privacy and security, wording, first-time use, overall | nine serious faults, all changed, [listed here](docs/TESTING.md#what-the-reviews-found) |
+| A review of the published version 0.1.0 by another vendor's AI model | two more serious faults, which every check above had missed, and several smaller ones; all changed in 0.1.1, [listed here](docs/TESTING.md#what-a-review-after-publishing-found) |
 | Every test, on Python 3.10 to 3.14 | pass, on Windows and Linux; Mac not tried |
 
-The reviews, the second version and the 45 breaks came from separate Claude sessions, not from people. The one that wrote the second version saw only the rules and the file layout. That catches slips and unclear rules. It does not prove the rules are the right ones, because the same family of models wrote both. The reviews showed why that matters: most of the nine faults were in the rules themselves, so both versions had them and agreed.
+The reviews before publishing, the second version and the 45 breaks came from separate Claude sessions, and the later review from GPT, an OpenAI model. None came from a person. The one that wrote the second version saw only the rules and the file layout. That catches slips and unclear rules. It does not prove the rules are the right ones, because the same family of models wrote both. The reviews showed why that matters: most of the serious faults were in the rules themselves, so both versions had them and agreed.
 
 ---
 
@@ -172,7 +173,7 @@ The reviews, the second version and the 45 breaks came from separate Claude sess
 - **It trusts the job number.** An invoice with the wrong number that belongs to the same customer looks right to it.
 - **It notices few near matches.** Job numbers that differ only in capitals, signs or leading zeros become a question. `Gem` and `Gem Ltd` are two customers until you say otherwise in the mapping file.
 - **It can ask too much.** One old invoice with no job number puts every open job of that customer in check first. There is no age limit.
-- **Deposits have to be on invoices.** If a deposit was booked only as a payment, the job lands in check first.
+- **Deposits have to be on invoices.** A deposit that was booked only as a payment cannot be seen. If the lines file shows that it was taken off the final invoice, the job lands in check first. Without a lines file the tool cannot see that either, and an amount equal to the deposit shows as ready to bill.
 - **A date in the past is only partly rebuilt.** Rows recorded later are left out, but invoice states, prices and sign-offs are as they were exported.
 - **CSV files only, one currency per run.** It does not connect to any software and does not send or change invoices.
 - **No savings claim.** I have not measured what it finds in a real company.

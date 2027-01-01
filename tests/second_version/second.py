@@ -27,11 +27,12 @@ OPTIONAL = {
 
 AMOUNT = re.compile(r"(-?)([0-9]{1,12})(?:\.([0-9]{1,2}))?")
 DATE = re.compile(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})")
-# A time that may follow a date: 14:30, 14:30:05.123, 2:30 pm, and a time zone after any of them.
+# A time that may follow a date, in the forms FILES.md lists: one space or T, then 14:30,
+# 14:30:05 or 14:30:05.120, then am or pm, then a time zone.
 TIME = re.compile(
-    r"(?:T|\s+)(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?"
-    r"(?:\s*[AaPp]\.?[Mm]\.?)?"
-    r"(?:\s*(?:Z|[+-][0-9]{2}(?::?[0-9]{2})?|[A-Z]{3,4}))?"
+    r"[ T](?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]+)?)?"
+    r"(?: ?[AaPp][Mm])?"
+    r"(?: ?(?:Z|[+-][0-9]{2}(?::?[0-9]{2})?|[A-Z]{3,4}))?"
 )
 PART = re.compile(r"[\s,;/&+]+")
 YES = {"yes", "y", "true", "1"}
@@ -76,7 +77,8 @@ def read_name(text):
 
 
 def short_form(text):
-    text = re.sub(r"\.00?\Z", "", (text or "").lower())
+    # Section 1: ß is SS in capitals, so it has to be ss in small letters as well.
+    text = re.sub(r"\.00?\Z", "", (text or "").lower().replace("ß", "ss"))
     text = "".join(c for c in text if c.isalpha() or c.isdecimal())
     return re.sub(r"(?<!\d)0+(?=\d)", "", text)
 
@@ -166,7 +168,10 @@ def open_database(tables, as_of, grace_days):
 
 
 def run(data_dir, as_of, grace_days=3):
-    """Apply the rules to the files in data_dir. All money is in whole cents."""
+    """Apply the rules to the files in data_dir. All money is in whole cents.
+
+    The keys of jobs are (firm, job) and the keys of customers are (firm, customer key).
+    """
     cut_off = read_day(as_of)
     if cut_off is None:
         raise ValueError(f"as_of is not a date: {as_of!r}")
@@ -181,13 +186,13 @@ def run(data_dir, as_of, grace_days=3):
         jobs = {}
         for row in db.execute("SELECT * FROM out_jobs ORDER BY firm, job"):
             values = dict(row)
-            key = f"{values.pop('firm')}|{values.pop('job')}"
+            key = (values.pop("firm"), values.pop("job"))
             jobs[key] = {**values, "reasons": []}
         for row in db.execute("SELECT * FROM out_reasons ORDER BY firm, job, code"):
-            jobs[f"{row['firm']}|{row['job']}"]["reasons"].append(row["code"])
+            jobs[row["firm"], row["job"]]["reasons"].append(row["code"])
 
         customers = {
-            f"{row['firm']}|{row['customer_key']}": {
+            (row["firm"], row["customer_key"]): {
                 "open": row["open_amount"],
                 "could_cover": row["could_cover"],
                 "at_least": row["at_least"],

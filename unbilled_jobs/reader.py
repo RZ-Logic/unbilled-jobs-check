@@ -37,7 +37,7 @@ DEFAULT_FILES = {"jobs": "jobs.csv", "invoices": "invoices.csv", "lines": "lines
 
 TIME_OF_DAY = re.compile(
     r"[ T]([01]?[0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?"  # 14:30, 14:30:05.120
-    r"( ?[AaPp][Mm])?( ?(Z|[+-][0-9]{2}:?[0-9]{2}|[A-Z]{3,4}))?$"  # pm, Z, +05:00, EST
+    r"( ?[AaPp][Mm])?( ?(Z|[+-][0-9]{2}(:?[0-9]{2})?|[A-Z]{3,4}))?$"  # pm, Z, +05, +05:00, EST
 )
 
 
@@ -122,6 +122,11 @@ def name_key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
+def clean(text: str) -> str:
+    """Cells and the mapping file get the same treatment: an accent can be stored in two ways."""
+    return unicodedata.normalize("NFC", text.strip())
+
+
 def load(folder: str | Path, mapping_file: str | Path | None = None) -> Data:
     folder = Path(folder)
     if not folder.is_dir():
@@ -159,7 +164,7 @@ def _read_table(name: str, path: Path, headings: dict, values: dict, encoding: s
     try:
         with path.open(encoding=encoding, newline="") as handle:
             records = [
-                [unicodedata.normalize("NFC", cell.strip()) for cell in record]
+                [clean(cell) for cell in record]
                 for record in csv.reader(handle, strict=True)
             ]
     except FileNotFoundError:
@@ -230,7 +235,7 @@ def _read_mapping(path: str | Path | None) -> dict:
     if path is None:
         return empty
     try:
-        content = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        content = json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=_names_once)
         json.dumps(content, ensure_ascii=False).encode("utf-8")  # fails on text that cannot be written again
     except FileNotFoundError:
         raise InputError(f"Mapping file not found: {path}") from None
@@ -260,7 +265,7 @@ def _read_mapping(path: str | Path | None) -> dict:
                     raise InputError(
                         f"Mapping file: {column} {key!r} is translated to {value!r}. Use one of: {', '.join(known)}."
                     )
-            values[name][column] = {key.strip().casefold(): value.strip() for key, value in table.items()}
+            values[name][column] = _translations(table, f"values, {name}, {column}")
     encoding = content.get("encoding", "utf-8")
     try:
         "".encode(encoding)
@@ -269,13 +274,36 @@ def _read_mapping(path: str | Path | None) -> dict:
     return {
         "files": files,
         "columns": {
-            name: {column: heading.strip() for column, heading in entry.items()}
+            name: {column: clean(heading) for column, heading in entry.items()}
             for name, entry in content.get("columns", {}).items()
         },
         "values": values,
         "encoding": "utf-8-sig" if encoding.lower().replace("_", "-") in ("utf-8", "utf8") else encoding,
         "formats": _read_formats(content),
     }
+
+
+def _names_once(pairs: list) -> dict:
+    """JSON keeps the last of two equal names without a word, so a line of the mapping file would be lost."""
+    entry = {}
+    for name, value in pairs:
+        if name in entry:
+            raise ValueError(f"{name!r} is written twice in one list")
+        entry[name] = value
+    return entry
+
+
+def _translations(table: dict, where: str) -> dict:
+    found, written = {}, {}
+    for key, value in table.items():
+        same = clean(key).casefold()
+        if found.setdefault(same, clean(value)) != clean(value):
+            raise InputError(
+                f"Mapping file: {where}: {written[same]!r} and {key!r} are the same text, "
+                f"but lead to {found[same]!r} and {value!r}."
+            )
+        written.setdefault(same, key)
+    return found
 
 
 def _read_formats(content: dict) -> Formats:

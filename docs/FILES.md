@@ -46,7 +46,7 @@ python -m unbilled_jobs check --as-of 2026-12-16 --data my-exports --mapping my-
 | `total` | yes | invoice total, tax included |
 | `job` | no | job number, if the invoice is for one job. Needed if there is no lines file. |
 | `firm`, `recorded` | no | as above |
-| `tax` | no | tax inside the total. Used if there is no lines file, or if the lines leave the tax out. |
+| `tax` | no | tax inside the total. Used if there is no lines file, or if the lines fall short of the total by exactly this amount. Otherwise the tax lines must add up to it (rule 3.7). |
 
 ### lines.csv, one row per invoice line
 
@@ -63,7 +63,7 @@ Headings are matched ignoring capitals, spaces and underscores, so `Signed off` 
 
 ### How cells are read
 
-- **Dates**: year-month-day as in `2026-12-16` (`2026-12-6` works too), unless the mapping file gives another format. A time after the date, as in `2026-12-16 14:30` or `2026-12-16T14:30:05Z`, is ignored. A date that does not fit is a problem row, never a guess.
+- **Dates**: year-month-day as in `2026-12-16` (`2026-12-6` works too), unless the mapping file gives another format. A time after the date is ignored: one space or `T`, then `14:30`, `14:30:05` or `14:30:05.120` (the hour may have one digit), with or without `am` or `pm` in any capitals, and with or without a time zone written as `Z`, `+05`, `+0500`, `+05:00`, the same with a minus sign, or three or four capital letters such as `EST`. One space may stand before `pm` and before the time zone. A time that does not exist, such as `25:00`, makes the date unreadable. Whether the hour fits `am` or `pm` is not checked. The date is taken as written and not moved to another time zone. A date that does not fit is a problem row, never a guess.
 - **Amounts**: an optional minus sign, 1 to 12 digits, and up to two decimals after a point: `1200`, `-50.5`, `1200.00`. `1,200.00` or `$1200` is a problem row unless the mapping file allows it. Amounts in brackets, such as `(50.00)`, are not read as negative.
 - **Yes or no**: `yes`, `y`, `true`, `1`, or `no`, `n`, `false`, `0`, in any capitals.
 - `status`, `kind` and `type` are read in any capitals.
@@ -96,8 +96,8 @@ Most exports use other names. A mapping file tells the tool how to read them. It
 - `columns` gives the heading used in your file for each column above. Columns you leave out keep their usual name.
 - `date_format` says how dates are written. For `12/05/2026` meaning 5 December, use `%m/%d/%Y`. For `05/12/2026` meaning 5 December, use `%d/%m/%Y`. For `2026-12-05`, leave it out. The result shows one date as it was read, so you can see whether day and month are the right way round. Other formats use [Python's date codes](https://docs.python.org/3/library/datetime.html#format-codes).
 - `amounts` allows a thousands mark (groups of three), another decimal mark and a currency symbol in front of the number.
-- `values` translates cell contents, ignoring capitals. `*` covers every other value, blanks included. It works on any column, so `{"customer": {"Gem Ltd": "Gem"}}` settles a name that is spelled two ways.
-- A mistake in the mapping file, such as a heading that is not in the CSV or a status translated to a word the tool does not know, stops the run with a message.
+- `values` translates cell contents, ignoring capitals and white space at both ends. Accents may be stored in either way here too. Two entries that are the same text by that measure but lead to different words stop the run. `*` covers every other value, blanks included. It works on any column, so `{"customer": {"Gem Ltd": "Gem"}}` settles a name that is spelled two ways.
+- A mistake in the mapping file, such as a heading that is not in the CSV, a status translated to a word the tool does not know, or a name that is written twice in one list, stops the run with a message.
 
 ## Files out
 
@@ -106,12 +106,12 @@ Written to `--out` (by default a folder called `unbilled-report`).
 | File | What it holds |
 |---|---|
 | `report.html` | the report to read, one self-contained page |
-| `review.csv` | one row per finished job, with the amounts every reason, and invoices recorded since the cut-off |
+| `review.csv` | one row per finished job, with the amounts, every reason, and the invoices recorded for it since the cut-off |
 | `problems.csv` | every row that was not used, and used rows worth a look |
 | `result.json` | everything above for other programs, amounts in whole cents |
 
 `problems.csv` has a `used` column. `no` means the row is not in any billed or draft amount. `yes` means the money was counted but the row needs a look: a line with no job number (`NO_JOB_NUMBER`), a line for a job that is not listed (`JOB_NOT_LISTED`), or a line whose invoice is made out to a different customer from the job's (`CUSTOMER_DIFFERS`). Zero lines and tax lines are not listed there.
 
-`result.json` also has the `warnings` that the report shows at the top.
+`result.json` also has the `warnings` that the report shows at the top, and under `invoiced_later_without_job` the invoices recorded since the cut-off with money that has no job number, if their customer has a finished job with money that is still open or in draft.
 
-Exit codes: `0` the run finished, `2` the run could not start, `3` the control totals do not agree. With `2` and `3` nothing is written, and a report from an earlier run stays as it was. The message says so.
+Exit codes: `0` the run finished, `2` the run could not start or could not write its result, `3` the control totals do not agree. With `2` and `3` no result is written, and the four files of an earlier run stay as they were, also if the disk is full or a file is in use. The message says so. Only a run that is cut off in the middle of writing, by a power cut for example, can leave files from two runs.

@@ -150,7 +150,7 @@ class OtherColumns(unittest.TestCase):
             },
         )
         self.assertEqual([(c.customer, c.at_least) for c in found.customers], [("Fennel Foods", 63000)])
-        self.assertEqual(len(found.checks_not_run), 5)
+        self.assertEqual(len(found.checks_not_run), 6)
 
 
 if __name__ == "__main__":

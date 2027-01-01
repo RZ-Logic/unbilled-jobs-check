@@ -49,6 +49,7 @@ PROBLEMS = {
     "LINE_HAS_PROBLEM": "One of the invoice's lines cannot be used, so the whole invoice is held back.",
     "JOB_CONFLICT": "The invoice and one of its lines name different jobs.",
     "NOT_TIED": "The lines do not add up to the invoice total.",
+    "TAX_DIFFERS": "The tax column and the tax lines of the invoice do not show the same tax.",
     "INVOICE_HAS_PROBLEM": "The line is fine, but its invoice is held back.",
     "NO_JOB_NUMBER": "Invoiced with no job number.",
     "JOB_NOT_LISTED": "Invoiced for a job that is not listed.",
@@ -119,10 +120,12 @@ def warnings(review) -> list:
     many = [name for name, rows in review.rows.items() if bad[name] * 10 > rows["read"]]
     if many:
         shares = " and ".join(f"{bad[name]} of {count(review.rows[name]['read'], name[:-1] + ' row')}" for name in many)
-        own = [p for p in review.problems if not p.used and p.code not in ("INVOICE_HAS_PROBLEM", "LINE_HAS_PROBLEM")]
+        passed_on = ("INVOICE_HAS_PROBLEM", "LINE_HAS_PROBLEM", "DUPLICATE_DROPPED")
+        own = [problem for problem in review.problems if not problem.used and problem.code not in passed_on]
         text = f"Do not rely on these figures yet: {shares} could not be used."
         if own:
-            code, times = Counter(problem.code for problem in own).most_common(1)[0]
+            rows = {(problem.code, problem.file, problem.row): None for problem in own}  # a row can have a reason twice
+            code, times = Counter(code for code, _, _ in rows).most_common(1)[0]
             example = next(problem for problem in own if problem.code == code)
             detail = f" ({example.text})" if example.text else ""
             text += f" Most common reason, {count(times, 'row')}: {PROBLEMS[code]} For example {example.file} row"
@@ -152,6 +155,11 @@ def warnings(review) -> list:
     if later:
         text = f"{count(len(later), 'job')} below {'has' if len(later) == 1 else 'have'} an invoice that was recorded"
         found.append(text + " after the cut-off. Run again with today's date before you send a bill.")
+    if review.later_without_job:
+        many = len(review.later_without_job) > 1
+        text = f"{'Invoices' if many else 'An invoice'} recorded after the cut-off {'name' if many else 'names'} no job: "
+        text += numbers([f"{invoice} ({job_name(firm, customer)})" for firm, customer, invoice in review.later_without_job])
+        found.append(text + f". {'They' if many else 'It'} may be for a job below. Check before you send a bill.")
     return found
 
 

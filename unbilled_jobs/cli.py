@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
+import shutil
 import sys
 from datetime import date
 from pathlib import Path
@@ -34,8 +36,7 @@ def main(arguments: list | None = None) -> int:
         ready = {options.out / name: text.encode("utf-8") for name, text in outputs.items()}
         _check_targets(options, ready, [*data.paths, *([options.mapping] if options.mapping else [])])
         options.out.mkdir(parents=True, exist_ok=True)
-        for path, content in ready.items():
-            path.write_bytes(content)
+        _replace_together(ready)
     except (InputError, OSError, UnicodeError) as error:
         print(f"Cannot run: {words.visible(str(error))}{_earlier(options.out)}", file=sys.stderr)
         return 2
@@ -102,6 +103,42 @@ def _check_targets(options: argparse.Namespace, targets: dict, inputs: list) -> 
             raise InputError(f"{target} cannot be replaced. If it is open in another program, close it.") from None
 
 
+def _replace_together(ready: dict) -> None:
+    """All the files or none, so that a folder never holds files from two runs.
+
+    Everything that can run out of space happens before the first old file is touched.
+    """
+    new, old = ({path: path.with_name(f".{path.name}.{os.getpid()}.{kind}") for path in ready} for kind in ("new", "old"))
+    replaced = []
+    try:
+        for path, content in ready.items():
+            new[path].write_bytes(content)
+            if path.exists():
+                shutil.copy2(path, old[path])
+        try:
+            for path in ready:
+                os.replace(new[path], path)
+                replaced.append(path)
+        except BaseException:  # Ctrl+C as well
+            _put_back(replaced, old)
+            raise
+    finally:
+        for path in (*new.values(), *old.values()):
+            with contextlib.suppress(OSError):  # a copy left behind is no reason to call the run a failure
+                path.unlink()
+
+
+def _put_back(replaced: list, old: dict) -> None:
+    try:
+        for path in replaced:
+            if old[path].exists():
+                os.replace(old[path], path)
+            else:
+                path.unlink()
+    except OSError as error:
+        raise OSError(f"{error}. Do not use the files in {path.parent}: they may be from two runs") from None
+
+
 def summary(found: Review, currency: str) -> str:
     total = totals(found)
 
@@ -136,7 +173,7 @@ def summary(found: Review, currency: str) -> str:
             lines.append(f"  and {words.count(len(listed) - LONGEST_LIST, 'smaller one')}, see review.csv")
     loose = [customer for customer in found.customers if customer.at_least]
     for customer in sorted(loose, key=lambda customer: -customer.at_least)[:LONGEST_LIST]:
-        name = words.visible(customer.customer)
+        name = words.visible(customer.customer + (f" ({customer.firm})" if customer.firm else ""))
         lines += ["", f"{name}: at least {money(customer.at_least)} of {money(customer.open)} is unbilled,"]
         lines.append("  whichever jobs its unclear invoices and credits are for.")
     if len(loose) > LONGEST_LIST:

@@ -55,6 +55,10 @@ class Job:
     price: int | None = None
 
     @property
+    def due(self) -> int:
+        return 0 if self.no_charge else self.price
+
+    @property
     def key(self) -> tuple:
         return self.firm, self.number
 
@@ -165,6 +169,7 @@ class Review:
     tax_unknown: bool  # no lines and no tax column, so tax may be counted as billed work
     swallowed: list  # rows with a cell that looks like it holds other rows
     dates_read_as: str = ""  # an example, if the dates are not written year first
+    later_without_job: list = field(default_factory=list)  # (firm, customer, invoice): the warning of rule 2.1
 
 
 def short_form(text: str) -> str:
@@ -205,7 +210,7 @@ class _Run:
         self.find_money_above_price(results)
         self.find_later_invoices(results)
         results = [self.place_open_amount(job, results[key]) for key, job in self.finished.items()]
-        results.sort(key=lambda result: (result.firm, result.job))
+        results.sort(key=lambda result: (name_key(result.firm), result.job))
         self.problems.sort(key=lambda p: (FILE_ORDER.index(p.file), p.row, p.code))
         return Review(
             as_of=self.as_of,
@@ -221,6 +226,7 @@ class _Run:
             tax_unknown=self.data.lines is None and "tax" not in self.data.invoices.columns,
             swallowed=self.swallowed(),
             dates_read_as=self.date_example(),
+            later_without_job=self.later_without_job(results),
         )
 
     # Rows: which count, which cannot be used (rules 2 and 3)
@@ -488,9 +494,14 @@ class _Run:
                 named = ", ".join(sorted(others - {invoice.job}))
                 self.report(header, "JOB_CONFLICT", f"invoice says job {invoice.job}, a line says {named}")
             added = sum(line.amount for line in invoice.lines)
+            tax = self.formats.cents(header.get("tax"))
+            tax_in_lines = sum(line.amount for line in invoice.lines if line.type == "tax")
             if added != invoice.total:
                 invoice.held = True
                 self.report(header, "NOT_TIED", f"lines add up to {added / 100:.2f}")
+            elif tax is not None and tax != tax_in_lines:
+                invoice.held = True
+                self.report(header, "TAX_DIFFERS", f"tax column {tax / 100:.2f}, tax lines {tax_in_lines / 100:.2f}")
         if not invoice.held:
             self.status["invoices", header.number] = "used"
         for line in invoice.lines:
@@ -592,15 +603,20 @@ class _Run:
     # Problems: which jobs they can touch, and how much they could cover (rules 6.2 and 7.2)
 
     def find_what_problems_touch(self) -> None:
+        self.unusable = defaultdict(Counter)  # job key -> invoice number or row -> cents it shows for the job
         for invoice in self.invoices:
             if invoice.held:
                 self.touch_by_invoice(invoice)
         for line in self.stray_lines:
+            label = line.row.get("invoice") or f"lines row {line.row.number}"
             touched = self.jobs_named(line.row.get("firm"), line.job) if line.type != "tax" else []
             for job in touched:
-                self.always[job.key]["PROBLEM_INVOICE"].add(line.row.get("invoice"))
-                self.named_by[job.key].add((line.row.get("invoice"), "not used"))
+                self.always[job.key]["PROBLEM_INVOICE"].add(label)
+                self.named_by[job.key].add((label, "not used"))
+            if touched:
+                self.unusable[line.row.get("firm"), line.job][label] += max(line.amount or 0, 0)
             self.add_cover({job.customer_key for job in touched}, [[line.amount]])
+        self.find_too_much_for_one_job()
         for row in self.unreadable_rows:
             if row.file == "jobs":
                 continue
@@ -619,6 +635,30 @@ class _Run:
         job = self.finished.get((firm, number))
         return [job] if job else self.similar_jobs(firm, number)
 
+    def find_too_much_for_one_job(self) -> None:
+        """Unusable rows with more money than the job has room for may be the bill for another job."""
+        for key, shown in self.unusable.items():
+            job = self.finished.get(key)
+            if not job:
+                continue
+            unusable = sum(shown.values())
+            if unusable and self.posted[key] + max(self.draft[key], 0) + unusable > job.due:
+                labels = (label for label, amount in shown.items() if amount)
+                self.if_open[job.customer_key]["PROBLEM_INVOICE"].update(labels)
+
+    def shown_for_jobs(self, invoice: Invoice) -> Counter:
+        """Job number -> cents that a held-back invoice shows for it, never below zero."""
+        shown = Counter()
+        if len(invoice.rows) > 1:
+            return shown
+        if self.data.lines is None:
+            total, tax = (self.formats.cents(invoice.rows[0].get(column)) for column in ("total", "tax"))
+            shown[invoice.job] = (total or 0) - (tax or 0 if total is not None else 0)
+        for line in invoice.lines:
+            if line.type != "tax":
+                shown[line.job or invoice.job] += line.amount or 0
+        return +shown
+
     def touch_by_invoice(self, invoice: Invoice) -> None:
         header_jobs = {row.get("job") for row in invoice.rows}
         lines = [line for line in invoice.lines if line.type != "tax"]
@@ -626,7 +666,8 @@ class _Run:
         no_number = not any(named) or (not any(header_jobs) and any(not line.job for line in lines))
         totals = [self.formats.cents(row.get("total")) for row in invoice.rows]
         amounts = [line.amount for line in invoice.lines]
-        adds_up = None not in totals + amounts and len(totals) == 1 and sum(amounts) == totals[0]
+        adds_up = None not in totals + amounts and len(totals) == 1
+        adds_up = adds_up and (self.data.lines is None or sum(amounts) == totals[0])
         customers = set(invoice.customer_keys)
         label = invoice.number or f"invoices row {invoice.rows[0].number}"
         for number in named - {""}:
@@ -634,10 +675,21 @@ class _Run:
                 self.always[job.key]["PROBLEM_INVOICE"].add(label)
                 self.named_by[job.key].add((label, "not used"))
                 customers.add(job.customer_key)
-        if no_number or (self.data.lines and not adds_up):
-            for customer in invoice.customer_keys:
+        made_out_to = invoice.customer_keys or customers
+        owners = {self.jobs[invoice.firm, number].customer_key for number in named if (invoice.firm, number) in self.jobs}
+        for customer in customers:
+            if not adds_up or (customer in made_out_to and (no_number or owners - {customer})):
                 self.if_open[customer]["PROBLEM_INVOICE"].add(label)
-        self.add_cover(customers, [totals, amounts])
+        for number, amount in self.shown_for_jobs(invoice).items():
+            self.unusable[invoice.firm, number][label] += amount
+        self.add_cover(customers, [[self.most_work(row) for row in invoice.rows], amounts])
+
+    def most_work(self, row: Row) -> int | None:
+        """Rule 7.2: the total of an invoice row, or more if its tax is below zero. None if that is unknown."""
+        total, tax = self.formats.cents(row.get("total")), self.formats.cents(row.get("tax"))
+        if tax is None and self.data.lines is None and "tax" in row.cells:
+            return None
+        return total if total is None else total - min(tax or 0, 0)
 
     def add_cover(self, customers: set, groups: list) -> None:
         if any(amount is None for group in groups for amount in group):
@@ -650,11 +702,11 @@ class _Run:
     # Jobs: five buckets and every reason (rules 5 and 6)
 
     def measure(self, job: Job) -> JobResult:
-        key = job.key
-        due = 0 if job.no_charge else job.price
+        key, due = job.key, job.due
         net_posted, net_draft = self.posted[key], self.draft[key]
         billed = min(max(net_posted, 0), due)  # 5.1
         in_draft = min(max(net_draft, 0), due - billed)  # 5.2
+        above = max(net_posted - due, 0)  # 5.4
         return JobResult(
             firm=job.firm,
             job=job.number,
@@ -667,8 +719,8 @@ class _Run:
             net_posted=net_posted,
             billed=billed,
             in_draft=in_draft,
-            billed_above_price=max(net_posted - due, 0),  # 5.4
-            draft_above_price=max(net_draft - (due - billed), 0),  # 5.5
+            billed_above_price=above,
+            draft_above_price=max(net_posted + net_draft - due - above, 0),  # 5.5
             invoices=sorted(self.named_by[key]),
         )
 
@@ -682,20 +734,32 @@ class _Run:
 
     def find_later_invoices(self, results: dict) -> None:
         """Rule 2.1: a remark, so that a job invoiced since the cut-off is not billed twice."""
-        bills = set()  # late invoices that are not void
-        for table in (self.data.invoices, self.data.lines):
-            for row in table.rows if table else ():
-                if self.status[row.file, row.number] != "after_cut_off":
-                    continue
-                key = row.get("firm"), row.get("invoice")
-                if row.file == "invoices" and row.get("status").casefold() != "void":
-                    bills.add(key)
-                if key not in bills or row.get("type").casefold() == "tax":
-                    continue
-                for job in self.jobs_named(row.get("firm"), row.get("job")):
+        lines = defaultdict(list)  # firm and invoice number -> lines that are not tax
+        for row in self.data.lines.rows if self.data.lines else ():
+            if row.get("invoice") and row.get("type").casefold() != "tax":
+                lines[row.get("firm"), row.get("invoice")].append(row)
+        self.late_without_job = []  # (firm, customer, invoice)
+        for row in self.data.invoices.rows:
+            if self.status["invoices", row.number] != "after_cut_off" or row.get("status").casefold() == "void":
+                continue
+            firm, label = row.get("firm"), row.get("invoice") or f"invoices row {row.number}"
+            its_lines = lines[firm, row.get("invoice")]
+            late_lines = [line for line in its_lines if self.status["lines", line.number] == "after_cut_off"]
+            for number in {row.get("job"), *(line.get("job") for line in late_lines)}:
+                for job in self.jobs_named(firm, number):
                     later = results[job.key].invoiced_later
-                    if row.get("invoice") not in later:
-                        later.append(row.get("invoice"))
+                    if label not in later:
+                        later.append(label)
+            no_job = [line for line in its_lines if not line.get("job") and self.formats.cents(line.get("amount")) != 0]
+            if not row.get("job") and (no_job or not its_lines) and self.formats.cents(row.get("total")) != 0:
+                self.late_without_job.append((firm, row.get("customer"), label))
+        for result in results.values():
+            result.invoiced_later.sort()
+
+    def later_without_job(self, results: list) -> list:
+        """The late invoices of rule 2.1 that name no job, if their customer has a job left to bill."""
+        waiting = {(result.firm, name_key(result.customer)) for result in results if result.to_bill}
+        return sorted({late for late in self.late_without_job if (late[0], name_key(late[1])) in waiting})
 
     def place_open_amount(self, job: Job, result: JobResult) -> JobResult:
         due = result.should_be_billed
@@ -785,6 +849,7 @@ class _Run:
             found.append("Job numbers on lines: the lines file has no job column, so lines take the invoice's job.")
         if self.data.lines is None:
             found.append("Invoice lines: there is no lines file, so each invoice counts as one line for its job.")
+            found.append("Deposits: without a lines file, a deposit that was taken off an invoice cannot be seen.")
             if "tax" not in columns[1]:
                 found.append("Sales tax: there is no tax column, so invoice totals were taken as before tax.")
         for table in (self.data.jobs, self.data.invoices, self.data.lines):
@@ -801,7 +866,7 @@ class _Run:
             open_amounts[key] += result.open
             names.setdefault(key, result.customer)
         found = []
-        for key, amount in sorted(open_amounts.items()):
+        for key, amount in sorted(open_amounts.items(), key=lambda item: (name_key(item[0][0]), item[0][1])):
             unknown = key in self.unknown_cover
             cover = None if unknown else self.could_cover[key]
             if amount and (unknown or cover):

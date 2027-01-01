@@ -17,9 +17,9 @@ File layouts are in [FILES.md](FILES.md).
 
 All money is handled in whole cents, before tax.
 
-**Comparing text.** Every cell is trimmed of white space at both ends: spaces, tabs, line breaks and the fixed spaces that web pages use. Letters with accents are the same letter however the file stores them (Unicode form NFC). Job, invoice and line numbers must then match exactly, so job `07` and job `7` are different jobs. Customer and firm names are compared ignoring capitals and extra white space, and nothing else, so `Gem` and `Gem Ltd` are different customers.
+**Comparing text.** Every cell is trimmed of white space at both ends: spaces, tabs, line breaks and the fixed spaces that web pages use. Letters with accents are the same letter however the file stores them (Unicode form NFC). Job, invoice and line numbers must then match exactly, so job `07` and job `7` are different jobs. Customer and firm names are compared ignoring capitals and extra white space, and nothing else, so `Gem` and `Gem Ltd` are different customers. Wherever capitals are ignored, the letter `ß` is the same as `ss`, which is how it is written in capitals.
 
-**Similar job numbers.** Money is only ever placed by an exact job number. But `0101` and `101` may well be the same job, and that has to be asked. A cell is *similar* to a job number if the cell, or one of its parts, gives the same short form as that job number. The parts are what is left when the cell is cut at white space and at `,` `;` `/` `&` `+`. The short form of a text is made in four steps: capitals become small letters, `.0` or `.00` at the end is dropped, everything that is not a letter or a digit is dropped, and zeros in front of a group of digits are dropped (one zero stays if the group is only zeros). So `J-0102`, `j 102` and `J102.0` are similar, and the cell `101, 102` is similar to both jobs. An empty short form is similar to nothing.
+**Similar job numbers.** Money is only ever placed by an exact job number. But `0101` and `101` may well be the same job, and that has to be asked. A cell is *similar* to a job number if the cell, or one of its parts, gives the same short form as that job number. The parts are what is left when the cell is cut at white space and at `,` `;` `/` `&` `+`. The short form of a text is made in four steps: capitals become small letters and `ß` becomes `ss`, `.0` or `.00` at the end is dropped, everything that is not a letter or a digit is dropped, and zeros in front of a group of digits are dropped (one zero stays if the group is only zeros). So `J-0102`, `j 102` and `J102.0` are similar, and the cell `101, 102` is similar to both jobs. An empty short form is similar to nothing.
 
 **Firms.** If the files have a firm column, every match is made inside one firm. Job 101 of firm A has nothing to do with job 101 of firm B, and a customer of firm A has nothing to do with a customer of the same name in firm B. The result shows a firm the way it is first written, reading the jobs file, then the invoices, then the lines. Every row with the right number of cells counts for this, also one that is left out later.
 
@@ -27,11 +27,11 @@ All money is handled in whole cents, before tax.
 
 Each job and each invoice can carry two dates: the business date (finished, or invoice date) and the date it was recorded in the system.
 
-2.1 A row **recorded after the cut-off** is left out, as if it were not in the file yet. This is decided first, before any problem on the row is looked at. Two kinds of row cannot be placed in time and stay problem rows: one with the wrong number of cells, and an invoice line with a blank firm. Invoice lines follow their invoice: if an invoice number has one row recorded in time and one recorded later, the lines go with the row recorded in time.
+2.1 A row **recorded after the cut-off** is left out, as if it were not in the file yet. This is decided first, before any problem on the row is looked at. Some rows cannot be placed in time and stay problem rows: those with the wrong number of cells, those with a recorded date that cannot be read or that is blank where rule 3 asks for one, and invoice lines with a blank firm or without an invoice they can follow. Invoice lines follow their invoice: if an invoice number has one row recorded in time and one recorded later, the lines go with the row recorded in time.
 
 2.2 If a file has no `recorded` column, every row in it is taken as recorded in time, and rules 2.3 and 2.4 decide.
 
-**Invoiced later.** So that nobody bills a job twice, the result names the invoices recorded after the cut-off, except void ones, next to each finished job they are for. This is a remark. It changes no amount and no reason.
+**Invoiced later.** So that nobody bills a job twice, the result names the invoices recorded after the cut-off, except void ones, next to each finished job they are for, also if nothing is left to bill on that job. An invoice without a number is named by its row. If such an invoice has money with no job number, there is no job to put it next to. Then a warning names it, if its customer has a finished job with money that is still open or in draft. These are remarks. They change no amount and no reason.
 
 2.3 A job with no finish date, or a finish date after the cut-off, is **not finished yet**. It is not reviewed. Invoice money on it (a deposit, for example) is still counted in the control totals.
 
@@ -71,12 +71,13 @@ A bad row never stops the run. It goes on the problems list with its file, row n
 - one of its rows or lines has a problem from 3.3 to 3.6 (the invoice row then gets `LINE_HAS_PROBLEM` if it has no problem of its own);
 - a line that is not tax names a different job from the one on the invoice itself (`JOB_CONFLICT`, on the invoice row);
 - the lines, tax included, do not add up to the invoice total (`NOT_TIED`, on the invoice row). An invoice with no lines adds up to zero.
+- there is a lines file, the lines do add up to the total, but the tax lines among them do not add up to the amount in the `tax` column (`TAX_DIFFERS`, on the invoice row). No tax line at all adds up to zero. One of the two is wrong, and the files do not say which. If the column is missing, or the cell is blank or cannot be read, there is nothing to compare.
 
-**Tax kept on the invoice row.** Many exports leave tax out of the lines. If there is a lines file with at least one line for the invoice, none of them a tax line, the invoice has only one row once exact copies are dropped, and the lines fall short of (or go over) the total by exactly the amount in the `tax` column, that amount counts as the invoice's tax line. It is not a row of the lines file and is not counted in 8.2.
+**Tax kept on the invoice row.** Many exports leave tax out of the lines. If there is a lines file with at least one line for the invoice, none of them a tax line, the invoice has only one row once exact copies are dropped, and the lines fall short of (or go over) the total by exactly the amount in the `tax` column, that amount counts as the invoice's tax line, also for `TAX_DIFFERS`. It is not a row of the lines file and is not counted in 8.2.
 
-`JOB_CONFLICT` and `NOT_TIED` are only tested when nothing from the first point is wrong. Both are tested then, and both can apply. Good lines on a held-back invoice are reported as `INVOICE_HAS_PROBLEM`. An exact duplicate that was dropped does not hold anything back.
+`JOB_CONFLICT`, `NOT_TIED` and `TAX_DIFFERS` are only tested when nothing from the first point is wrong. They are all tested then, and `JOB_CONFLICT` can apply together with either of the others. Good lines on a held-back invoice are reported as `INVOICE_HAS_PROBLEM`. An exact duplicate that was dropped does not hold anything back.
 
-3.8 **Void invoices are read only for their job numbers.** Many systems set a void invoice to zero, so its total, its line types and its line amounts are not checked, and duplicate lines do not matter. All of its lines count as used, and the job number on each of them counts as named, whatever the line type. The invoice's own number, customer, dates and state are checked. If one of those is wrong, the invoice is held back like any other (3.7) and its lines are treated like the lines of any held-back invoice.
+3.8 **Void invoices are read only for their job numbers.** Many systems set a void invoice to zero, so its total, its tax, its line types and its line amounts are not checked, and duplicate lines do not matter. All of its lines count as used, and the job number on each of them counts as named, whatever the line type. The invoice's own number, customer, dates and state are checked. If one of those is wrong, the invoice is held back like any other (3.7) and its lines are treated like the lines of any held-back invoice.
 
 ## 4. Tying invoice money to jobs
 
@@ -113,7 +114,7 @@ Two more amounts sit outside the five buckets:
 
 5.4 **Billed above price**: net posted less what should be billed, if that is more than zero.
 
-5.5 **Draft above price**: net draft less what was left after 5.1, if that is more than zero. Posting the draft as it stands would bill too much.
+5.5 **Draft above price**: how much 5.4 would grow if every draft on the job were posted as it stands. That is net posted plus net draft less what should be billed, never below zero, less 5.4, never below zero. A posted credit counts here with its minus sign, so a draft that only bills the credited amount again is not too much.
 
 ## 6. Reasons
 
@@ -129,7 +130,7 @@ Every reason that applies to a job is listed, not only the first one. Here "left
 | `DEPOSIT_NOT_FOUND` | on the job's posted and draft lines together, more deposit was taken off than was billed | left to post is above zero |
 | `VOID_NOT_REPLACED` | a void invoice names the job | open is above zero |
 | `PROBLEM_INVOICE` | a held-back invoice, an unusable line, or a row with the wrong number of cells or a blank firm names the job by its number (see 6.2) | always |
-| `PROBLEM_INVOICE` | a held-back invoice made out to the customer, or a row with the wrong number of cells or a blank firm that shows the customer's name, may be for any of their jobs (see 6.2) | open is above zero |
+| `PROBLEM_INVOICE` | a held-back invoice, an unusable line, or a row with the wrong number of cells or a blank firm may be for any of the customer's jobs (see 6.2) | open is above zero |
 | `CUSTOMER_DIFFERS` | a posted or draft line for the job, not zero, is on an invoice made out to a different customer | always |
 | `CUSTOMER_DIFFERS` | a posted or draft line, not zero and not tax, on an invoice made out to this customer names a job (finished or not) that belongs to a different customer | open is above zero |
 | `UNLINKED_INVOICE` | a posted or draft invoice made out to the customer has a line, not zero and not tax, with no job number | open is above zero |
@@ -151,15 +152,24 @@ Every reason that applies to a job is listed, not only the first one. Here "left
 | `ZERO_PRICE` | billable job with a price of zero: is it free, or was the price never entered? |
 | `WAITING` | the waiting bucket is above zero |
 
-6.1 **Optional checks.** The purchase order check needs both `po_required` and `po_on_file`. The sign-off check needs `signed_off`. Without the columns the check is not run and the report says so. With them, only a clear "no" in `po_required` means none is needed, only a clear "yes" in `po_on_file` means it is there, and only a clear "yes" in `signed_off` means it is signed. A blank or unreadable cell therefore holds the job.
+6.1 **Optional checks.** The purchase order check needs both `po_required` and `po_on_file`. The sign-off check needs `signed_off`. The deposit check (`DEPOSIT_NOT_FOUND`) needs a lines file, because only a line can show that a deposit was taken off. Without them the check is not run and the report says so. With them, only a clear "no" in `po_required` means none is needed, only a clear "yes" in `po_on_file` means it is there, and only a clear "yes" in `signed_off` means it is signed. A blank or unreadable cell therefore holds the job.
 
-6.2 **Which jobs a problem can touch.** Dropped exact duplicates touch nothing. For the rest:
+6.2 **Which jobs a problem can touch.** The idea is that an invoice that cannot be used should not make the tool less careful than the same invoice in good order would. Dropped exact duplicates touch nothing. For the rest:
 - A held-back invoice touches every job named on its rows or on any of its lines that are not tax. If a number named there is not listed, it touches the finished jobs of the same firm with a similar number.
 - It also touches every finished job of the customer it is made out to, if any of its money may be for another job. That is so if
   - it names no job at all (a number that is not listed still names one);
   - any of its lines that are not tax has no job number on the line or on any of the invoice's rows;
-  - or there is a lines file and the invoice does not clearly add up: its invoice rows conflict, a total or line amount cannot be read, or its lines do not add up to its total, tax included. An invoice with no lines adds up to zero here too. Lines that were dropped as exact duplicates, or have the wrong number of cells, are not added.
+  - it names a listed job, finished or not, that belongs to a different customer;
+  - or it does not clearly add up (next point).
+
+  Tax lines name no job here. If none of the invoice's rows shows a customer, the customers of the finished jobs it touches by its number (exact or similar) count as the customers it is made out to, and these points are then tested for each of them separately.
+- **A held-back invoice that does not clearly add up** also touches every finished job of each customer whose finished job it touches by its number (exact or similar), because the missing money may be for any of them. It does not clearly add up if its invoice rows conflict, if a total or line amount cannot be read, or if there is a lines file and its lines do not add up to its total, tax included. An invoice with no lines adds up to zero here too. Lines that were dropped as exact duplicates, or have the wrong number of cells, are not added. If there is no lines file, a tax that cannot be read does not matter here.
 - A line whose invoice cannot be found, or has no invoice number, touches the job it names, unless it is a tax line. If that number is not listed, it touches the finished jobs of the same firm with a similar number.
+- **Too much for one job.** If the unusable rows show more money for a job than it has room for, part of it may be for another job, as with `BILLED_ELSEWHERE`. For each finished job, add up what these rows show for its exact number (lines that conflict all count, dropped duplicates and rows with the wrong number of cells do not):
+  - for each held-back invoice whose rows do not conflict, its lines for the job (rule 4.1) that are not tax and can be read, counting negative lines, but never less than zero for one invoice. If there is no lines file, the invoice counts as one line (rule 4.3), and if its tax cannot be read, the whole total counts;
+  - each line whose invoice cannot be found, or has no invoice number, if it is not tax and above zero.
+
+  If this is above zero, and together with net posted and net draft (net draft only if it is above zero) it is more than should be billed, these invoices and lines touch every finished job of the job's customer.
 - A row in the invoices or lines file with the wrong number of cells, or with a blank firm, touches every finished job in any firm whose number fills one of its cells, and every finished job in any firm of a customer whose name fills one of its cells. Similar numbers do not count here. Cells are taken as written and as the mapping file translates job numbers and customers. Nothing else from 6.2 applies to such a row.
 - Problem rows in the jobs file touch no other job.
 
@@ -177,16 +187,16 @@ Two C$800 jobs and one C$800 invoice with no job number: at least C$800 is unbil
 - the amounts in 5.4 and 5.5 on the customer's finished jobs;
 - for a finished job that has the reason `CREDITED`: its posted and draft credit lines added up, as an amount above zero, because the price may have been cut;
 - for a finished job that has the reason `DEPOSIT_NOT_FOUND`: the amount by which the deposits taken off exceed the deposits billed;
-- every held-back invoice that is made out to the customer or touches one of its finished jobs by its number (exact or similar, see 6.2), at the larger of its totals added up and its lines added up (amounts above zero only, tax included). If there is no lines file, only the totals count here and the tax column is not looked at;
+- every held-back invoice that is made out to the customer or touches one of its finished jobs by its number (exact or similar, see 6.2), at the larger of its totals added up and its lines added up (amounts above zero only, tax included). Where the `tax` column shows an amount below zero, the total less that tax is used in place of the total, because the work is then more than the total. If there is no lines file, only the totals count here. Amounts below zero are left out because a credit that came with an equal cut in the price leaves the unbilled amount as it was. A price that was cut by more than the credit has to be corrected in the jobs file;
 - every other unusable line that touches one of its finished jobs, if above zero.
 
-If any amount in the last two groups cannot be read, could cover is **unknown**. A row with the wrong number of cells or a blank firm that touches one of the customer's jobs, by number or by name, also makes it unknown.
+If any amount in the last two groups cannot be read, could cover is **unknown**. If there is no lines file, that includes a blank or unreadable cell in the `tax` column of a held-back invoice. A row with the wrong number of cells or a blank firm that touches one of the customer's jobs, by number or by name, also makes it unknown.
 
 7.3 **At least this much is unbilled** = open less could cover, never below zero. If could cover is unknown, it is zero.
 
 7.4 The result lists a customer only if open is above zero and could cover is above zero or unknown.
 
-7.5 The minimum trusts customer names. An invoice with no job number made out to `Kite Ltd` is not set against the jobs of `Kite`.
+7.5 The minimum trusts customer names. An invoice with no job number made out to `Kite Ltd` is not set against the jobs of `Kite`, and an unusable row that shows neither a customer nor a job number is not set against anyone.
 
 ## 8. Control totals
 
@@ -218,4 +228,5 @@ Rows whose total cannot be read, or that have the wrong number of cells, are cou
 - They do not look at payments. A posted invoice counts as billed whether or not it was paid.
 - They do not judge whether a price is right.
 - They cannot find a job that nobody marked as finished.
+- Without a lines file they see one total per invoice. A credit inside that total cannot be told from work that was not billed yet, so the job can show as ready to bill.
 - They use one currency per run.

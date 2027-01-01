@@ -136,14 +136,18 @@ class _Page:
         return "<ul>" + "".join(f"<li>{text}</li>" for text in found) + "</ul>"
 
     def jobs_table(self, jobs: list, column: str, label: str, codes: str) -> str:
-        """codes: which reasons to print, "holding", "notes" or "all"."""
+        """codes: which reasons to print, "holding", "notes" or "all".
+
+        With "holding" a job also shows the notes that change what it may still owe and that no other table shows.
+        """
         jobs = sorted(jobs, key=lambda job: -getattr(job, column))
         rows = []
         for job in jobs:
+            also = ("IN_DRAFT", "LOOSE_CREDIT") if codes == "holding" and not job.in_draft else ()
             listed = [
                 code
                 for code in job.reasons
-                if codes == "all" or (code in HOLDING) == (codes == "holding")
+                if codes == "all" or (code in HOLDING) == (codes == "holding") or code in also
             ]
             rows.append(
                 [
@@ -269,7 +273,7 @@ class _Page:
             codes = [c for c in job.reasons if c in HOLDING or c in ("ZERO_PRICE", "LOOSE_CREDIT")]
             if "IN_DRAFT" in job.reasons and not job.draft_above_price:
                 codes.append("IN_DRAFT")  # a draft credit, for example: it changes what is billed
-            if codes and not job.check_first and not job.in_draft:
+            if codes and not job.open and not job.in_draft:
                 name = escape(words.job_name(job.firm, job.job))
                 rows.append([name, escape(job.customer), self.money(job.billed), self.reasons(job, codes)])
         lead = "Nothing is left open on these jobs, but something about them needs a look."

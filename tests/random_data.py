@@ -35,6 +35,9 @@ class _Maker:
         self.clean = rng.random() < 0.3  # one customer per job and no strange links
         self.tax_on_row = rng.random() < 0.25  # lines leave the tax out, the invoice row shows it
         self.with_times = rng.random() < 0.15
+        self.tax_twice = self.with_lines and not self.tax_on_row and rng.random() < 0.4  # in a column and in lines
+        self.unusable = 0.35 if rng.random() < 0.3 else 0  # chance that one cell makes an invoice unusable
+        self.letters = "Stra\u00dfe" if rng.random() < 0.05 else ""  # in front of every job number
 
     def files(self) -> dict:
         self.jobs = [self.job(number) for number in range(1, self.rng.randint(1, 7) + 1)]
@@ -65,7 +68,7 @@ class _Maker:
         finished = "" if rng.random() < 0.12 else self.day(8, 18)
         return {
             "firm": rng.choice(self.firms or ("",)),
-            "job": str(number if rng.random() < 0.92 else rng.randint(1, 7)),
+            "job": self.letters + str(number if rng.random() < 0.92 else rng.randint(1, 7)),
             "customer": rng.choice(CUSTOMERS),
             "finished": finished,
             "recorded": "" if not finished else max(finished, self.day(8, 19)) if rng.random() < 0.3 else finished,
@@ -83,8 +86,9 @@ class _Maker:
         name = rng.choice(CUSTOMERS) if strange and rng.random() < 0.5 else target["customer"]
         job = target["job"]
         if strange and rng.random() < 0.6:
-            other = rng.randint(1, 7)
-            job = rng.choice(("", "", "77", str(other), f"0{other}", f"{other}.0", f"#{other}", f"{other}, {job}"))
+            other, caps = rng.randint(1, 7), self.letters.upper()
+            forms = (f"{caps}{other}", f"{caps}0{other}", f"{other}.0", f"#{other}", f"{self.letters}{other}, {job}")
+            job = rng.choice(("", "", "77", *forms))
         price = float(target["price"])
         bundled = rng.choice(self.jobs)["job"] if rng.random() < 0.15 else None
         items = [(kind, amount, job) for kind, amount in self.items(price)]
@@ -100,6 +104,9 @@ class _Maker:
         on_header = bundled is None and rng.random() < 0.6
         if not self.with_lines:
             on_header = True
+        tax = sum(amount for kind, amount, _ in items if kind == "tax")
+        if self.with_lines and rng.random() < 0.1:
+            tax = rng.choice((0, tax + 0.01, -tax, 13))
         dated = self.day(5, 18)
         header = {
             "firm": target["firm"],
@@ -109,11 +116,14 @@ class _Maker:
             "date": dated,
             "recorded": max(dated, self.day(5, 19)) if rng.random() < 0.3 else dated,
             "status": rng.choice(("posted",) * 7 + ("Posted", "draft", "draft", "void")),
-            "tax": self.money(sum(amount for kind, amount, _ in items if kind == "tax")),
+            "tax": "" if self.with_lines and rng.random() < 0.05 else self.money(tax),
             "total": self.money(total),
         }
         if rng.random() < 0.15:
             header["recorded"] = self.day(5, 15)
+        if rng.random() < self.unusable:
+            spoiled = rng.choice(("status", "status", "date", "tax", "invoice", "customer"))
+            header[spoiled] = "" if spoiled in ("invoice", "customer") else "sent"
         self.invoices.append(header)
         for index, (kind, amount, line_job) in enumerate(items, start=1):
             if kind == "tax" and untaxed:
@@ -121,9 +131,9 @@ class _Maker:
             self.lines.append(
                 {
                     "firm": target["firm"],
-                    "invoice": header["invoice"],
+                    "invoice": header["invoice"] or rng.choice(("", number)),
                     "line": str(index),
-                    "job": "" if on_header and rng.random() < 0.5 else line_job,
+                    "job": "" if rng.random() < (0.5 if on_header else 0.1) else line_job,
                     "type": kind,
                     "amount": self.money(amount),
                 }
@@ -151,7 +161,7 @@ class _Maker:
             skipped.add("firm")
         if not self.with_recorded:
             skipped.add("recorded")
-        if "invoice" in empty and "total" in empty and self.with_lines and not self.tax_on_row:
+        if "total" in empty and self.with_lines and not self.tax_on_row and not self.tax_twice:
             skipped.add("tax")
         columns = [name for name in (rows[0] if rows else empty) if name not in skipped]
         made = [columns]
@@ -168,7 +178,8 @@ class _Maker:
         if name == "firm" and self.rng.random() < 0.05:
             return text.lower()
         if name == "recorded" and text and self.with_times:
-            return f"{text} {self.rng.randint(0, 23):02d}:30"
+            zone = self.rng.choice(("", "", ":05Z", ":05+00", "+05:00", "-0500", " EST"))
+            return f"{text}{self.rng.choice(' T')}{self.rng.randint(0, 23):02d}:30{zone}"
         return text
 
     def damage(self, made: list, cells: list) -> None:

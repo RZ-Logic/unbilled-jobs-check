@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import tempfile
 import unittest
 from datetime import date
@@ -14,7 +15,7 @@ from unittest import mock
 
 from unbilled_jobs import rules
 from unbilled_jobs.cli import main
-from unbilled_jobs.files import safe_cell
+from unbilled_jobs.files import AMOUNTS, safe_cell
 from unbilled_jobs.reader import Formats, InputError, load
 from unbilled_jobs.rules import review
 
@@ -78,7 +79,7 @@ class Cells(unittest.TestCase):
         self.assertEqual(Formats().date("2026-02-28"), date(2026, 2, 28))
         for text in ("", "2026-02-29", "28/02/2026", "2026-02-28 later", "2026-02-28 25:00", "2026-02-28 1", "tomorrow", "20260228"):
             self.assertIsNone(Formats().date(text), text)
-        for time in (" 10:00", "T10:00:59", " 9:05 PM", "T10:00:59.123Z", " 10:00:00+05:00", " 9:05 EST"):
+        for time in (" 10:00", "T10:00:59", " 9:05 PM", "T10:00:59.123Z", " 10:00:00+05:00", " 10:00-0500", "T10:00:00+05", " 9:05 EST"):
             self.assertEqual(Formats().date("2026-02-28" + time), date(2026, 2, 28), time)
         self.assertEqual(Formats("%d/%m/%Y").date("05/12/2026"), date(2026, 12, 5))
         self.assertEqual(Formats("%m/%d/%Y").date("1/5/2026"), date(2026, 1, 5))
@@ -99,7 +100,7 @@ class CommandLine(Folder):
         self.assertEqual((code, errors), (0, ""))
         for text in ("24 finished jobs", "C$28,230.00", "C$6,080.00  7 jobs", "1 job row could not be used"):
             self.assertIn(text, printed)
-        self.assertIn("Kelp Kitchen: at least C$800.00 of C$1,600.00", printed)
+        self.assertIn("Kelp Kitchen (Example Heating): at least C$800.00 of C$1,600.00", printed)
         names = sorted(path.name for path in self.out.iterdir())
         self.assertEqual(names, ["problems.csv", "report.html", "result.json", "review.csv"])
 
@@ -109,21 +110,52 @@ class CommandLine(Folder):
         self.assertIn("and 4 smaller ones, see review.csv", printed)
         self.assertEqual(len((self.out / "review.csv").read_text(encoding="utf-8").splitlines()), 26)
 
-    def test_result_files_agree(self):
-        self.check(data=SAMPLE)
+    def results(self):
         result = json.loads((self.out / "result.json").read_text(encoding="utf-8"))
-        with open(self.out / "review.csv", encoding="utf-8-sig", newline="") as handle:
-            review = list(csv.DictReader(handle))
-        self.assertEqual(len(review), len(result["jobs"]))
-        for row, entry in zip(review, result["jobs"]):
-            self.assertEqual((row["firm"], row["job"]), (entry["firm"], entry["job"]))
-            for name in ("should_be_billed", "billed", "ready", "check_first", "billed_above_price"):
-                self.assertEqual(round(float(row[name]) * 100), entry[name])
-            listed = (row["holding_reasons"] + " " + row["notes"]).split()
-            self.assertEqual(sorted(listed), sorted(reason["code"] for reason in entry["reasons"]))
-            self.assertEqual(bool(row["holding_reasons"]), entry["check_first"] > 0)  # true in the sample
-        with open(self.out / "problems.csv", encoding="utf-8-sig", newline="") as handle:
-            self.assertEqual(len(list(csv.DictReader(handle))), len(result["problems"]))
+        rows = []
+        for name in ("review.csv", "problems.csv"):
+            with open(self.out / name, encoding="utf-8-sig", newline="") as handle:
+                rows.append(list(csv.DictReader(handle)))
+        return result, *rows
+
+    def test_result_files_agree(self):
+        """Every column of the CSV files against result.json. test_sample.py checks the amounts themselves."""
+        cents = lambda text: round(float(text) * 100) if text else None
+        late = [job("1"), job("2", price="", kind="no_charge"), job("3")], [
+            invoice("900", ("work", "300")),
+            invoice("901", ("work", "1000"), status="draft"),
+            invoice("902", ("work", "5"), recorded="2026-12-20"),
+            invoice("903", ("work", "5"), recorded="2026-12-20"),
+            invoice("904", ("work", "5"), job="2"),
+            invoice("905", ("work", "1000"), job="3"),
+            invoice("906", ("work", "5"), job="3", recorded="2026-12-20"),
+        ]
+        self.fill(*late)
+        for data in (SAMPLE, self.folder):
+            self.check(data=data)
+            result, jobs, problems = self.results()
+            self.assertEqual([(row["firm"], row["job"]) for row in jobs], [(e["firm"], e["job"]) for e in result["jobs"]])
+            for row, entry in zip(jobs, result["jobs"]):
+                with self.subTest(job=row["job"]):
+                    for name in ("customer", "finished", "kind"):
+                        self.assertEqual(row[name], entry[name])
+                    self.assertEqual(row["days_since_finished"], str(entry["days_since_finished"]))
+                    for name in ("price", *AMOUNTS):
+                        self.assertEqual(cents(row[name]), entry[name], name)
+                    for column, holds in (("holding_reasons", True), ("notes", False)):
+                        listed = [reason["code"] for reason in entry["reasons"] if reason["holds"] is holds]
+                        self.assertEqual(row[column].split(), listed)
+                    invoices = [f"{one['invoice']} ({one['state']})" for one in entry["invoices"]]
+                    self.assertEqual(row["invoices"], "; ".join(invoices))
+                    self.assertEqual(row["invoiced_later"], "; ".join(entry["invoiced_later"]))
+            self.assertEqual(len(problems), len(result["problems"]))
+            for row, entry in zip(problems, result["problems"]):
+                self.assertEqual((row["row"], row["used"]), (str(entry["row"]), "yes" if entry["used"] else "no"))
+                self.assertEqual((cents(row["amount"]), row["detail"]), (entry["amount"], entry["text"]))
+                for name in ("file", "code", "firm", "invoice", "job", "customer"):
+                    self.assertEqual(row[name], entry[name])
+        self.assertEqual([entry["invoiced_later"] for entry in result["jobs"]], [["902", "903"], [], ["906"]])
+        self.check(data=SAMPLE)
         page = (self.out / "report.html").read_text(encoding="utf-8")
         for amount in ("C$6,080.00", "C$7,650.00", "C$2,020.00", "C$22,993.40"):
             self.assertIn(amount, page)
@@ -167,6 +199,65 @@ class CommandLine(Folder):
                 code, _, errors = self.check()
         self.assertEqual((code, (self.out / "review.csv").read_bytes()), (2, before))
         self.assertIn("close it", errors)
+
+    def test_files_of_two_runs_are_never_mixed(self):
+        """Each write, copy and replacement fails once. After that the folder holds the old files, all of them."""
+        self.fill()
+        for earlier in (True, False):
+            if earlier:
+                self.assertEqual(self.check()[0], 0)
+                self.fill([job(price="5")])
+            else:
+                for path in self.out.iterdir():
+                    path.unlink()
+            before = {path.name: path.read_bytes() for path in self.out.iterdir()}
+            self.assertEqual(len(before), 4 if earlier else 0)
+            for where in ("pathlib.Path.write_bytes", "shutil.copy2", "os.replace"):
+                for turn in range(1, 5 if earlier or where != "shutil.copy2" else 1):
+                    for error in (OSError("disk full"), KeyboardInterrupt()):
+                        with self.subTest(where=where, turn=turn, error=error, earlier=earlier):
+                            with self.failing(where, turn, error) as calls:
+                                if isinstance(error, OSError):
+                                    code, _, errors = self.check()
+                                    self.assertEqual((code, "disk full" in errors), (2, True))
+                                    self.assertEqual("is from an earlier run" in errors, earlier)
+                                else:
+                                    self.assertRaises(KeyboardInterrupt, self.check)
+                            self.assertGreaterEqual(len(calls), turn)
+                            self.assertEqual({path.name: path.read_bytes() for path in self.out.iterdir()}, before)
+        self.assertEqual(self.check()[0], 0)
+        self.assertEqual(len(list(self.out.iterdir())), 4)
+
+    @contextlib.contextmanager
+    def failing(self, where, turn, error):
+        owner, name = where.rsplit(".", 1)
+        owner = {"pathlib.Path": Path, "shutil": shutil, "os": os}[owner]
+        real, calls = getattr(owner, name), []
+
+        def sometimes(*arguments, **more):
+            calls.append(arguments)
+            if len(calls) == turn:
+                raise error
+            return real(*arguments, **more)
+
+        with mock.patch.object(owner, name, sometimes):
+            yield calls
+
+    def test_old_files_that_cannot_be_put_back_are_said(self):
+        self.fill()
+        self.check()
+        real, calls = os.replace, []
+
+        def only_once(*arguments):
+            calls.append(arguments)
+            if len(calls) > 1:
+                raise OSError("disk gone")
+            return real(*arguments)
+
+        with mock.patch.object(os, "replace", only_once):
+            code, _, errors = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("they may be from two runs", errors)
 
     def test_bad_options(self):
         self.fill()
@@ -227,6 +318,13 @@ class Warnings(Folder):
         self.assertIn("2 rows: The kind is not billable or no_charge. For example jobs row 3 (kind: Repair)", first)
         self.assertIn("Do not rely on these figures yet", (self.out / "report.html").read_text(encoding="utf-8"))
 
+    def test_the_most_common_reason_counts_rows(self):
+        self.fill(bills=[invoice("900", ("work", "5"), date="?", recorded="?")])
+        self.assertIn("could not be used. Most common reason, 1 row: A date is missing", self.check()[1])
+        twice, lines = invoice("900", ("work", "5"))
+        self.fill(bills=[(twice, lines), (twice, lines), (twice, lines), invoice("901", ("work", "5"), status="?")])
+        self.assertIn("1 row: The status is not posted, draft or void.", self.check()[1])
+
     def test_nothing_finished_yet(self):
         self.fill([job(finished="", recorded="")])
         self.assertIn("No job in the file was finished by this date", self.check()[1])
@@ -256,6 +354,24 @@ class Warnings(Folder):
         self.assertIn("Invoice 900 for it was recorded", (self.out / "report.html").read_text(encoding="utf-8"))
         self.fill([job()], [invoice("900", ("work", "1000")), invoice("901", ("work", "5"), **late)])
         self.assertNotIn("recorded after the cut-off", self.check()[1])  # billed in full before
+        self.fill([job()], [invoice("900", ("work", "1000"), job="", **late), invoice("", ("work", "1"), job="", **late)])
+        text = "Invoices recorded after the cut-off name no job: 900 (Gem), invoices row 3 (Gem). They may be for a job below."
+        self.assertIn(text, self.check()[1])
+        self.assertIn(text, (self.out / "report.html").read_text(encoding="utf-8"))
+        result = json.loads((self.out / "result.json").read_text(encoding="utf-8"))
+        self.assertEqual([one["invoice"] for one in result["invoiced_later_without_job"]], ["900", "invoices row 3"])
+
+    def test_the_minimum_names_the_firm(self):
+        jobs = [{"firm": firm, **job(number)} for firm in ("North", "South") for number in "12"]
+        bills = [({"firm": firm, **invoice("900", total="1000", job="")[0]}, []) for firm in ("North", "South")]
+        self.fill(jobs, bills, lines=False)
+        printed = self.check()[1]
+        for firm in ("North", "South"):
+            self.assertIn(f"Gem ({firm}): at least C$1,000.00 of C$2,000.00 is unbilled", printed)
+
+    def test_checks_that_need_a_lines_file_are_named(self):
+        self.fill(bills=[invoice("900", total="500", tax="0")], lines=False)
+        self.assertIn("Not checked. Deposits: without a lines file", self.check()[1])
 
     def test_columns_that_were_not_read_are_named(self):
         self.fill([{**job(), "Foreman": "Ana"}])
@@ -355,6 +471,26 @@ class Page(Folder):
         self.assertEqual(rows[0][:3], ["1", "Gem", "C$1,000.00"])
         self.assertIn("A draft invoice exists. (901)", rows[0][3])
 
+    def test_draft_credit_on_a_held_job_is_on_the_page(self):
+        bills = [invoice("900", ("work", "600")), invoice("901", ("credit", "-200"), status="draft")]
+        self.fill([job()], bills)
+        found = self.tables()[1]
+        self.assertIn("A draft invoice exists. (901)", found["Check first"][0][6])
+        self.assertNotIn("In draft", found)
+        bills = [invoice("900", ("work", "1000"), ("credit", "-200"), status="draft")]
+        self.fill([job()], bills)
+        found = self.tables()[1]
+        self.assertNotIn("A draft invoice exists", found["Check first"][0][6])
+        self.assertIn("A draft invoice exists", found["In draft"][0][6])
+
+    def test_a_job_with_an_open_amount_is_not_called_closed(self):
+        self.fill([job()], [invoice("900", ("work", "600")), invoice("901", ("credit", "-200"), job="99")])
+        found = self.tables()[1]
+        self.assertNotIn("Other questions", found)
+        self.assertIn("This customer has a credit with no listed job.", found["Ready to bill"][0][6])
+        self.fill([job()], [invoice("900", ("work", "1000")), invoice("901", ("credit", "-200"), job="99")])
+        self.assertIn("This customer has a credit with no listed job.", self.tables()[1]["Other questions"][0][3])
+
     def test_rows_swallowed_by_a_missing_quote_mark_are_named(self):
         swallowed = "call first\n2,Gem,2026-12-01,2026-12-01,1000.00,billable,no,no,yes,see gate"
         self.fill([{**job(), "memo": swallowed}])
@@ -438,6 +574,31 @@ class Reading(Folder):
                 self.stops(text, path)
         path.write_text("{", encoding="utf-8")
         self.stops("could not be read", path)
+
+    def test_mapping_is_read_like_the_cells(self):
+        """An accent can be stored as one character or as two, and spaces at the ends do not count."""
+        one, two = "Pr\u00e9vu", "Pre\u0301vu"
+        for cell, written in ((one, two), (two, one), (one, f" {one.upper()} ")):
+            with self.subTest(cell=ascii(cell), written=ascii(written)):
+                self.fill([job(kind=cell, customer="Gem"), job("2", customer=cell)])
+                values = {"kind": {written: " no_charge "}, "customer": {written: two}}
+                rows = load(self.folder, self.mapping(values={"jobs": values})).jobs.rows
+                self.assertEqual([rows[0].get("kind"), rows[1].get("customer")], ["no_charge", one])
+        self.fill([{("\u00c9tat" if k == "kind" else k): v for k, v in job(kind="no_charge").items()}])
+        rows = load(self.folder, self.mapping(columns={"jobs": {"kind": " E\u0301tat "}})).jobs.rows
+        self.assertEqual(rows[0].get("kind"), "no_charge")
+
+    def test_mapping_entries_that_contradict_each_other(self):
+        self.fill()
+        for first, second in (("Cancelled", "CANCELLED"), ("Cancelled", " cancelled"), ("Pay\u00e9", "Paye\u0301")):
+            for words in (("posted", "void"), ("void", "posted")):
+                status = dict(zip((first, second), words))
+                self.stops("are the same text", self.mapping(values={"invoices": {"status": status}}))
+            load(self.folder, self.mapping(values={"invoices": {"status": {first: "void", second: "void"}}}))
+        path = self.folder / "twice.json"
+        for text in ('{"encoding": "utf-8", "encoding": "cp1252"}', '{"values": {"jobs": {"kind": {"A": "billable", "A": "billable"}}}}'):
+            path.write_text(text, encoding="utf-8")
+            self.stops("is written twice", path)
 
     def test_headings_ignore_capitals_spaces_and_underscores(self):
         self.fill(bills=[invoice("900", ("work", "1000"))])
