@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0B1220?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/RZ-Logic/unbilled-jobs-check/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/RZ-Logic/unbilled-jobs-check/tests.yml?branch=main&style=for-the-badge&label=Tests&labelColor=0B1220" alt="Tests on GitHub: latest result"></a>
+  <a href="https://github.com/RZ-Logic/unbilled-jobs-check/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/RZ-Logic/unbilled-jobs-check/tests.yml?branch=main&style=for-the-badge&label=Tests" alt="Tests on GitHub: latest result"></a>
   <img src="https://img.shields.io/badge/Python-3.10_to_3.14-0B1220?style=for-the-badge" alt="Python 3.10 to 3.14">
   <img src="https://img.shields.io/badge/Packages_to_install-none-0B1220?style=for-the-badge" alt="Packages to install: none">
   <img src="https://img.shields.io/badge/AI_inside-none-0B1220?style=for-the-badge" alt="AI inside: none">
