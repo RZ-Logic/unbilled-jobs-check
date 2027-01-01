@@ -1,0 +1,6 @@
+Number,Bill To,WO #,Invoice Date,State,Tax,Grand Total
+3001,Alder Yoga,WO-201,12/02/2026,Paid,$188.50,"$1,638.50"
+3002,Clover Kennels,WO-203,12/07/2026,Sent,$149.50,"$1,299.50"
+3003,Elder Optics,WO-205,12/10/2026,Voided,$0.00,$0.00
+3004,Fennel Foods,,12/12/2026,Sent,$58.50,$508.50
+3005,Ivy Interiors,WO-209,12/14/2026,Draft,$98.80,$858.80

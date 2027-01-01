@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+unbilled-report/
+.venv/
+tests/break_test/results.json

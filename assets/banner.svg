@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 540" width="1600" height="540" role="img" aria-labelledby="t d">
+  <title id="t">unbilled-jobs-check: which finished jobs still need billing</title>
+  <desc id="d">A dark banner. On the left the project name and the line: every dollar of a job's price lands in exactly one place. On the right one job priced at C$1,200 is split into C$700 billed, C$100 in draft and C$400 ready to bill, with the ready part in amber.</desc>
+  <rect width="1600" height="540" fill="#0B1220"/>
+  <g font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="72" y="196" font-size="84" font-weight="800" letter-spacing="-3" fill="#F2F5F4">unbilled-jobs</text>
+    <text x="72" y="280" font-size="84" font-weight="800" letter-spacing="-3" fill="#7BC4AC">check</text>
+    <text x="75" y="352" font-size="32" fill="#D7DFE5">Which finished jobs still need billing?</text>
+    <text x="75" y="424" font-size="25" fill="#AAB7C3">Every dollar of a job's price</text>
+    <text x="75" y="458" font-size="25" fill="#AAB7C3">lands in exactly one place.</text>
+  </g>
+  <g font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+    <rect x="850" y="76" width="678" height="388" rx="14" fill="#101B2A" stroke="#2A3A4F" stroke-width="1.5"/>
+    <text x="890" y="134" font-size="25" font-weight="600" fill="#E3E9EC">One finished job</text>
+    <text x="1488" y="134" font-size="25" font-weight="600" fill="#E3E9EC" text-anchor="end">C$1,200</text>
+    <rect x="890" y="166" width="347" height="60" rx="6" fill="#3B4A5E"/>
+    <rect x="1241" y="166" width="46" height="60" rx="6" fill="#5C7FA8"/>
+    <rect x="1291" y="166" width="197" height="60" rx="6" fill="#D7A24E"/>
+    <g font-size="24">
+      <rect x="890" y="268" width="16" height="16" rx="4" fill="#3B4A5E"/>
+      <text x="920" y="284" fill="#AAB7C3">Billed</text>
+      <text x="1488" y="284" fill="#AAB7C3" text-anchor="end">C$700</text>
+      <rect x="890" y="312" width="16" height="16" rx="4" fill="#5C7FA8"/>
+      <text x="920" y="328" fill="#AAB7C3">In draft</text>
+      <text x="1488" y="328" fill="#AAB7C3" text-anchor="end">C$100</text>
+      <rect x="890" y="356" width="16" height="16" rx="4" fill="#D7A24E"/>
+      <text x="920" y="372" fill="#F0C982" font-weight="600">Ready to bill</text>
+      <text x="1488" y="372" fill="#F0C982" font-weight="600" text-anchor="end">C$400</text>
+    </g>
+    <path d="M890 398H1488" stroke="#2A3A4F" stroke-width="1.5"/>
+    <text x="890" y="434" font-size="20" fill="#8293A7">A yes or no list would say: has a draft, move on.</text>
+  </g>
+</svg>

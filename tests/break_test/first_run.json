@@ -1,0 +1,412 @@
+{
+ "summary": {
+  "separate agent": {
+   "breaks": 45,
+   "noticed_by_hand_written_cases": 27,
+   "noticed_by_any_test": 41
+  },
+  "test author": {
+   "breaks": 21,
+   "noticed_by_hand_written_cases": 21,
+   "noticed_by_any_test": 21
+  }
+ },
+ "breaks": [
+  {
+   "name": "A job finished exactly the grace days ago still waits",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Rows recorded on the cut-off day are left out",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A posted invoice dated after the cut-off counts as billed",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Draft money counts as billed",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "The draft amount is not capped at what is left",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Tax counts as billed work",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Invoice totals may be a cent out",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A missing purchase order holds nothing",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A missing purchase order is shown as a note, not as a reason to hold",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A missing sign-off is ignored",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A credit no longer raises a question",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A deposit taken off but never billed is ignored",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A void invoice no longer raises a question",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Customer names must match in capitals too",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "The minimum ignores loose invoices",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A no-charge job expects its list price",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Overbilling is not reported",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Exact duplicates are all used as conflicting",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A line without a job number ignores the one on the invoice",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "The first reason found hides the others",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "An unlinked invoice holds nothing",
+   "from": "test author",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Extra spaces inside a customer name make it a different customer",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A late invoice in one firm swallows another firm's lines with the same invoice number",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": false
+  },
+  {
+   "name": "Lines are left out when their invoice number also has a row recorded after the cut-off",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "With no recorded column, a job finished after the cut-off is treated as not in the file",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "A job finished on the cut-off day itself is not reviewed",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A void invoice dated after the cut-off is treated as a draft",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A row of nothing but commas is reported as a problem",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Extra cells at the end of a row are forgiven when they are blank",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "An invoice line with a blank firm is not caught as a missing firm",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": false
+  },
+  {
+   "name": "One matching copy is enough to treat a group of repeated rows as exact duplicates",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "Rows that differ only in a column the tool does not read count as conflicting",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": false
+  },
+  {
+   "name": "Kind and price are checked on jobs that finish after the cut-off",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "An invoice with a blank recorded date is accepted",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A deposit line below zero is accepted",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "An invoice with no lines at all is accepted although it has a total",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "A void invoice's own job number is ignored when it has lines without a job number",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A tax line that carries a job number is counted as money billed for the job",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "With no lines file, the negative tax on a credit note is handled as if it were positive",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "Money on an invoice made out to another customer is not counted for the job it names",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A job that finished in the last few days is waiting even if a holding reason applies",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Billed above price also counts money that is only in draft",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Draft above price forgets what was already billed",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "PO_MISSING, SIGNOFF_MISSING, CREDITED and DEPOSIT_NOT_FOUND look only at the open amount, not at drafts",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A credit line on a draft invoice does not raise CREDITED",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "DEPOSIT_NOT_FOUND ignores deposits taken off on a draft invoice",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "VOID_NOT_REPLACED is dropped as soon as anything is posted for the job",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "CUSTOMER_DIFFERS is not raised when the other customer's job is not finished yet",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "A line below zero with no job number does not raise UNLINKED_INVOICE",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "UNLISTED_JOB holds the open amount instead of being only a note",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "PART_BILLED is not listed when a draft covers the rest",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "IN_DRAFT is listed only when the draft bucket is above zero",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "NO_CHARGE_BILLED looks for a zero price instead of a no-charge job",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "ZERO_PRICE is listed on no-charge jobs",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "A blank sign-off cell counts as signed off",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "The tax line of a held-back invoice holds the job it names",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A broken row holds every job whose number is part of a longer number in the row",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "Could cover subtracts negative lines instead of adding only amounts above zero",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A held-back invoice made out to one customer is not set against the customer whose job it names",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": true
+  },
+  {
+   "name": "When could cover is unknown, the minimum is worked out from the part that is known",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A customer whose could cover is unknown is left off the customer list",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Posted money on a job finished after the cut-off is added to finished jobs in the control totals",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "Conflicting rows are counted as dropped duplicates in the control totals",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A thousands mark is accepted with fewer than three digits after it",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  },
+  {
+   "name": "A mapping file stops the tool from reading files that start with a byte order mark",
+   "from": "separate agent",
+   "by_hand": false,
+   "by_any": false
+  },
+  {
+   "name": "The firm column may be missing from the lines or invoices file",
+   "from": "separate agent",
+   "by_hand": true,
+   "by_any": true
+  }
+ ]
+}

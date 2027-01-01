@@ -1,0 +1,27 @@
+{
+  "files": {"jobs": "work_orders.csv", "invoices": "billing.csv"},
+  "columns": {
+    "jobs": {
+      "job": "WO #",
+      "customer": "Client",
+      "finished": "Completed On",
+      "price": "Quoted",
+      "kind": "Type"
+    },
+    "invoices": {
+      "invoice": "Number",
+      "customer": "Bill To",
+      "job": "WO #",
+      "date": "Invoice Date",
+      "status": "State",
+      "tax": "Tax",
+      "total": "Grand Total"
+    }
+  },
+  "date_format": "%m/%d/%Y",
+  "amounts": {"thousands": ",", "decimal": ".", "symbol": "$"},
+  "values": {
+    "jobs": {"kind": {"Warranty": "no_charge", "*": "billable"}},
+    "invoices": {"status": {"Sent": "posted", "Paid": "posted", "Voided": "void"}}
+  }
+}

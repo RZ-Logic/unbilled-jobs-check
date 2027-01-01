@@ -1,0 +1,735 @@
+[
+ {
+  "name": "A job finished exactly the grace days ago still waits",
+  "from": "test author",
+  "rule": "5.3",
+  "file": "rules.py",
+  "old": "result.days < self.grace_days",
+  "new": "result.days <= self.grace_days"
+ },
+ {
+  "name": "Rows recorded on the cut-off day are left out",
+  "from": "test author",
+  "rule": "2.1",
+  "file": "rules.py",
+  "old": "recorded > self.as_of",
+  "new": "recorded >= self.as_of"
+ },
+ {
+  "name": "A posted invoice dated after the cut-off counts as billed",
+  "from": "test author",
+  "rule": "2.4",
+  "file": "rules.py",
+  "old": "dated and dated > self.as_of",
+  "new": "dated and False"
+ },
+ {
+  "name": "Draft money counts as billed",
+  "from": "test author",
+  "rule": "5.1",
+  "file": "rules.py",
+  "old": "(self.posted if invoice.state == \"posted\" else self.draft)[key]",
+  "new": "self.posted[key]"
+ },
+ {
+  "name": "The draft amount is not capped at what is left",
+  "from": "test author",
+  "rule": "5.2",
+  "file": "rules.py",
+  "old": "in_draft = min(max(net_draft, 0), due - billed)",
+  "new": "in_draft = max(net_draft, 0)"
+ },
+ {
+  "name": "Tax counts as billed work",
+  "from": "test author",
+  "rule": "4.2",
+  "file": "rules.py",
+  "old": "if line.type == \"tax\":  # rule 4.2",
+  "new": "if False:"
+ },
+ {
+  "name": "Invoice totals may be a cent out",
+  "from": "test author",
+  "rule": "3.7",
+  "file": "rules.py",
+  "old": "if added != invoice.total:",
+  "new": "if abs(added - invoice.total) > 1:"
+ },
+ {
+  "name": "A missing purchase order holds nothing",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if self.po_check and not (",
+  "new": "if False and not ("
+ },
+ {
+  "name": "A missing purchase order is shown as a note, not as a reason to hold",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "    \"PO_MISSING\",\n    \"SIGNOFF_MISSING\",",
+  "new": "    \"SIGNOFF_MISSING\","
+ },
+ {
+  "name": "A missing sign-off is ignored",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if self.signoff_check and not self.says(job, \"signed_off\", YES):",
+  "new": "if False:"
+ },
+ {
+  "name": "A credit no longer raises a question",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if self.credited[key]:",
+  "new": "if False:"
+ },
+ {
+  "name": "A deposit taken off but never billed is ignored",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if self.deposits[key] < 0:",
+  "new": "if self.deposits[key] < -10**9:"
+ },
+ {
+  "name": "A void invoice no longer raises a question",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if self.voided[key]:",
+  "new": "if False:"
+ },
+ {
+  "name": "Customer names must match in capitals too",
+  "from": "test author",
+  "rule": "1",
+  "file": "reader.py",
+  "old": "return \" \".join(name.split()).casefold()",
+  "new": "return \" \".join(name.split())"
+ },
+ {
+  "name": "The minimum ignores loose invoices",
+  "from": "test author",
+  "rule": "7.3",
+  "file": "rules.py",
+  "old": "max(amount - cover, 0)",
+  "new": "amount"
+ },
+ {
+  "name": "A no-charge job expects its list price",
+  "from": "test author",
+  "rule": "1",
+  "file": "rules.py",
+  "old": "due = 0 if job.no_charge else job.price",
+  "new": "due = job.price or 0"
+ },
+ {
+  "name": "Overbilling is not reported",
+  "from": "test author",
+  "rule": "5.4",
+  "file": "rules.py",
+  "old": "billed_above_price=max(net_posted - due, 0)",
+  "new": "billed_above_price=0"
+ },
+ {
+  "name": "Exact duplicates are all used as conflicting",
+  "from": "test author",
+  "rule": "3.3",
+  "file": "rules.py",
+  "old": "if all(row.cells == first.cells for row in others):",
+  "new": "if False:"
+ },
+ {
+  "name": "A line without a job number ignores the one on the invoice",
+  "from": "test author",
+  "rule": "4.1",
+  "file": "rules.py",
+  "old": "number = line.job or invoice.job  # rule 4.1",
+  "new": "number = line.job"
+ },
+ {
+  "name": "The first reason found hides the others",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "reasons.update(self.notes(job, result))",
+  "new": "reasons = reasons or self.notes(job, result)"
+ },
+ {
+  "name": "An unlinked invoice holds nothing",
+  "from": "test author",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "\"UNLINKED_INVOICE\", \"NO_JOB_NUMBER\"",
+  "new": "\"UNLISTED_JOB\", \"NO_JOB_NUMBER\""
+ },
+ {
+  "name": "Extra spaces inside a customer name make it a different customer",
+  "from": "separate agent",
+  "rule": "1",
+  "file": "reader.py",
+  "old": "return \" \".join(name.split()).casefold()",
+  "new": "return name.strip().casefold()",
+  "example": "Job 101 is for 'Blue  Door Ltd' (two spaces) and its invoice is made out to 'Blue Door Ltd': the job is flagged CUSTOMER_DIFFERS and its open 600 goes to check first instead of ready to bill."
+ },
+ {
+  "name": "A late invoice in one firm swallows another firm's lines with the same invoice number",
+  "from": "separate agent",
+  "rule": "1",
+  "file": "rules.py",
+  "old": "elif key not in self.by_number and key in self.late_invoices:",
+  "new": "elif key not in self.by_number and key[1] in {number for _, number in self.late_invoices}:",
+  "example": "Firm A's invoice 900 was recorded after the cut-off and firm B has a line for an invoice 900 that is not in the invoices file: the line is filed as after the cut-off instead of NO_INVOICE, so firm B's job 101 shows 1,000 ready to bill instead of check first."
+ },
+ {
+  "name": "Lines are left out when their invoice number also has a row recorded after the cut-off",
+  "from": "separate agent",
+  "rule": "2.1",
+  "file": "rules.py",
+  "old": "elif key not in self.by_number and key in self.late_invoices:",
+  "new": "elif key in self.late_invoices:",
+  "example": "Invoice 900 is in the file twice, recorded on 5 December and again on 20 December, cut-off 16 December: its lines are dropped as late, the invoice becomes NOT_TIED and job 101 shows 0 billed instead of 1,000."
+ },
+ {
+  "name": "With no recorded column, a job finished after the cut-off is treated as not in the file",
+  "from": "separate agent",
+  "rule": "2.2",
+  "file": "rules.py",
+  "old": "recorded = self.formats.date(row.get(\"recorded\"))\n        return",
+  "new": "recorded = self.formats.date(row.get(\"recorded\") or row.get(\"finished\"))\n        return",
+  "example": "The jobs file has no recorded column and job 101 finishes on 20 December with a posted deposit of 300: the 300 moves from unfinished_jobs to unlisted_jobs, and the same customer's finished job 102 gets an UNLISTED_JOB note and a could cover of 300."
+ },
+ {
+  "name": "A job finished on the cut-off day itself is not reviewed",
+  "from": "separate agent",
+  "rule": "2.3",
+  "file": "rules.py",
+  "old": "key: job for key, job in self.jobs.items() if job.finished and job.finished <= self.as_of",
+  "new": "key: job for key, job in self.jobs.items() if job.finished and job.finished < self.as_of",
+  "example": "Job 101 finished on 16 December with a cut-off of 16 December: it is missing from the review instead of showing 1,000 waiting."
+ },
+ {
+  "name": "A void invoice dated after the cut-off is treated as a draft",
+  "from": "separate agent",
+  "rule": "2.4",
+  "file": "rules.py",
+  "old": "if invoice.state == \"posted\" and dated and dated > self.as_of:",
+  "new": "if dated and dated > self.as_of:",
+  "example": "Invoice 900 for job 101 was recorded on 10 December, is dated 20 December and is void: its 1,000 shows as in draft with IN_DRAFT and DATED_LATER instead of check first with VOID_NOT_REPLACED."
+ },
+ {
+  "name": "A row of nothing but commas is reported as a problem",
+  "from": "separate agent",
+  "rule": "2.6",
+  "file": "reader.py",
+  "old": "if not any(record):",
+  "new": "if not record:",
+  "example": "The jobs file ends with a row that is only commas, as spreadsheets often export: it is reported as MISSING_ID and counted as a row read, instead of being skipped."
+ },
+ {
+  "name": "Extra cells at the end of a row are forgiven when they are blank",
+  "from": "separate agent",
+  "rule": "3.1",
+  "file": "reader.py",
+  "old": "good_shape = len(record) == len(header)",
+  "new": "good_shape = len(record) == len(header) or (len(record) > len(header) and not any(record[len(header) :]))",
+  "example": "Invoice row 900 ends with one comma too many: it is used and job 101 shows 1,000 billed, instead of WRONG_CELL_COUNT with the job held in check first."
+ },
+ {
+  "name": "An invoice line with a blank firm is not caught as a missing firm",
+  "from": "separate agent",
+  "rule": "3.2",
+  "file": "rules.py",
+  "old": "elif self.has_firms and not row.get(\"firm\"):",
+  "new": "elif self.has_firms and row.file != \"lines\" and not row.get(\"firm\"):",
+  "example": "A line for job 101 has a blank firm in files that have a firm column: it is reported as NO_INVOICE instead of MISSING_ID and touches nothing, so firm A's job 101 shows 1,000 ready to bill instead of check first."
+ },
+ {
+  "name": "One matching copy is enough to treat a group of repeated rows as exact duplicates",
+  "from": "separate agent",
+  "rule": "3.3",
+  "file": "rules.py",
+  "old": "if all(row.cells == first.cells for row in others):",
+  "new": "if any(row.cells == first.cells for row in others):",
+  "example": "Invoice 900 is in the file three times, twice for 600 and once for 1,000: the first row is used and job 101 shows 600 billed, instead of all three being CONFLICTING_DUPLICATE and nothing billed."
+ },
+ {
+  "name": "Rows that differ only in a column the tool does not read count as conflicting",
+  "from": "separate agent",
+  "rule": "3.3",
+  "file": "rules.py",
+  "old": "if all(row.cells == first.cells for row in others):",
+  "new": "if all(row.raw == first.raw for row in others):",
+  "example": "Invoice 900 is exported twice and only an unknown memo column differs: both rows become CONFLICTING_DUPLICATE and job 101 shows 0 billed, instead of one row being kept and 1,000 billed."
+ },
+ {
+  "name": "Kind and price are checked on jobs that finish after the cut-off",
+  "from": "separate agent",
+  "rule": "3.4",
+  "file": "rules.py",
+  "old": "if finished and finished <= self.as_of:",
+  "new": "if finished:",
+  "example": "Job 101 finishes on 20 December, after the cut-off, and its price is still blank: the row becomes a BAD_AMOUNT problem and its posted deposit of 300 moves from unfinished_jobs to unlisted_jobs."
+ },
+ {
+  "name": "An invoice with a blank recorded date is accepted",
+  "from": "separate agent",
+  "rule": "3.5",
+  "file": "rules.py",
+  "old": "if \"recorded\" in row.cells and not self.formats.date(row.get(\"recorded\")):",
+  "new": "if row.get(\"recorded\") and not self.formats.date(row.get(\"recorded\")):",
+  "example": "The invoices file has a recorded column and it is blank for posted invoice 900: the 1,000 counts as billed on job 101 instead of the invoice being BAD_DATE and the job held."
+ },
+ {
+  "name": "A deposit line below zero is accepted",
+  "from": "separate agent",
+  "rule": "3.6",
+  "file": "rules.py",
+  "old": "elif line.type in (\"work\", \"deposit\") and line.amount < 0:",
+  "new": "elif line.type == \"work\" and line.amount < 0:",
+  "example": "Invoice 900 has work of 1,000 and a deposit typed as -300: it is used and job 101 shows 700 billed, instead of BAD_SIGN with the whole invoice held back."
+ },
+ {
+  "name": "An invoice with no lines at all is accepted although it has a total",
+  "from": "separate agent",
+  "rule": "3.7",
+  "file": "rules.py",
+  "old": "if added != invoice.total:",
+  "new": "if invoice.lines and added != invoice.total:",
+  "example": "Draft invoice 900 for job 101 has a total of 1,000 and no rows in the lines file: it counts as used, and job 101 shows 1,000 ready to bill with no reason instead of check first with PROBLEM_INVOICE."
+ },
+ {
+  "name": "A void invoice's own job number is ignored when it has lines without a job number",
+  "from": "separate agent",
+  "rule": "3.8",
+  "file": "rules.py",
+  "old": "{line.job or invoice.job for line in invoice.lines} | {invoice.job}",
+  "new": "{line.job for line in invoice.lines} or {invoice.job}",
+  "example": "Void invoice 900 names job 101 on the invoice row and its line carries no job number: VOID_NOT_REPLACED is missing and 1,000 shows as ready to bill instead of check first."
+ },
+ {
+  "name": "A tax line that carries a job number is counted as money billed for the job",
+  "from": "separate agent",
+  "rule": "4.2",
+  "file": "rules.py",
+  "old": "if line.type == \"tax\":  # rule 4.2",
+  "new": "if line.type == \"tax\" and not line.job:  # rule 4.2",
+  "example": "Invoice 900 has work of 500 and tax of 65, both lines carrying job 101: the job shows 565 billed and 435 open instead of 500 and 500."
+ },
+ {
+  "name": "With no lines file, the negative tax on a credit note is handled as if it were positive",
+  "from": "separate agent",
+  "rule": "4.3",
+  "file": "rules.py",
+  "old": "amount = invoice.total - tax",
+  "new": "amount = invoice.total - abs(tax)",
+  "example": "There is no lines file and credit note 901 has a total of -113 with tax of -13: it is held back as NOT_TIED, so job 101 shows 1,000 billed instead of 900 and CREDITED is missing."
+ },
+ {
+  "name": "Money on an invoice made out to another customer is not counted for the job it names",
+  "from": "separate agent",
+  "rule": "4.5",
+  "file": "rules.py",
+  "old": "            self.add_to_job(key, invoice, line)",
+  "new": "            if not differs:\n                self.add_to_job(key, invoice, line)",
+  "example": "Job 101 is for Gem and its posted invoice of 1,000 is made out to Gem Ltd: the job shows 0 billed and 1,000 in check first, instead of 1,000 billed with the difference flagged."
+ },
+ {
+  "name": "A job that finished in the last few days is waiting even if a holding reason applies",
+  "from": "separate agent",
+  "rule": "5.3",
+  "file": "rules.py",
+  "old": "if open_amount and reasons:",
+  "new": "if open_amount and reasons and result.days >= self.grace_days:",
+  "example": "Job 101 finished the day before the cut-off and is not signed off: its 1,000 goes to waiting instead of check first."
+ },
+ {
+  "name": "Billed above price also counts money that is only in draft",
+  "from": "separate agent",
+  "rule": "5.4",
+  "file": "rules.py",
+  "old": "billed_above_price=max(net_posted - due, 0),",
+  "new": "billed_above_price=max(net_posted + max(net_draft, 0) - due, 0),",
+  "example": "Job 101 is fully billed at 1,000 and has a further draft of 200: billed above price shows 200 with BILLED_ABOVE_PRICE instead of 0, although nothing above the price was posted."
+ },
+ {
+  "name": "Draft above price forgets what was already billed",
+  "from": "separate agent",
+  "rule": "5.5",
+  "file": "rules.py",
+  "old": "draft_above_price=max(net_draft - (due - billed), 0),",
+  "new": "draft_above_price=max(net_draft - due, 0),",
+  "example": "Job 101 is priced at 1,000 with 600 posted and another 600 in draft: draft above price shows 0 instead of 200 and DRAFT_ABOVE_PRICE is missing."
+ },
+ {
+  "name": "PO_MISSING, SIGNOFF_MISSING, CREDITED and DEPOSIT_NOT_FOUND look only at the open amount, not at drafts",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "        if left_to_post:",
+  "new": "        if open_amount:",
+  "example": "Job 101 needs a purchase order, has none, and its whole price is on a draft: PO_MISSING is not listed, so the draft looks safe to post."
+ },
+ {
+  "name": "A credit line on a draft invoice does not raise CREDITED",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if line.type == \"credit\" and line.amount:",
+  "new": "if line.type == \"credit\" and line.amount and invoice.state == \"posted\":",
+  "example": "Draft invoice 900 has work of 900 and a credit of -200 for job 101: CREDITED is missing and the open 300 is ready to bill instead of check first."
+ },
+ {
+  "name": "DEPOSIT_NOT_FOUND ignores deposits taken off on a draft invoice",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if line.type in (\"deposit\", \"deposit_applied\"):",
+  "new": "if line.type in (\"deposit\", \"deposit_applied\") and invoice.state == \"posted\":",
+  "example": "A deposit of 300 was posted and the draft final invoice takes off 500: DEPOSIT_NOT_FOUND is missing and the open 200 is ready to bill instead of check first."
+ },
+ {
+  "name": "VOID_NOT_REPLACED is dropped as soon as anything is posted for the job",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if self.voided[key]:",
+  "new": "if self.voided[key] and not self.posted[key]:",
+  "example": "Job 101 has 300 posted and its second invoice for 700 was voided: VOID_NOT_REPLACED is missing and the open 700 is ready to bill instead of check first."
+ },
+ {
+  "name": "CUSTOMER_DIFFERS is not raised when the other customer's job is not finished yet",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "differs = job.customer_key != made_out_to",
+  "new": "differs = key in self.finished and job.customer_key != made_out_to",
+  "example": "Kite has finished job 101 for 800 and an 800 invoice made out to Kite names Gem's unfinished job 102: job 101 shows 800 ready to bill instead of check first, and Kite's could cover of 800 disappears."
+ },
+ {
+  "name": "A line below zero with no job number does not raise UNLINKED_INVOICE",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if not code or not line.amount:",
+  "new": "if not code or line.amount <= 0:",
+  "example": "A posted credit note of -100 made out to Kite has no job number: UNLINKED_INVOICE is missing, Kite's 800 is ready to bill instead of check first, and the line is not listed as NO_JOB_NUMBER."
+ },
+ {
+  "name": "UNLISTED_JOB holds the open amount instead of being only a note",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "    \"BILLED_ELSEWHERE\",\n}",
+  "new": "    \"BILLED_ELSEWHERE\",\n    \"UNLISTED_JOB\",\n}",
+  "example": "Gem has an invoice for old job 55 that is not in the jobs file: the 1,000 open on finished job 101 goes to check first instead of ready to bill."
+ },
+ {
+  "name": "PART_BILLED is not listed when a draft covers the rest",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "(0 < result.billed < result.should_be_billed, set())",
+  "new": "(result.billed and result.open, set())",
+  "example": "Job 101 has 600 posted and the other 400 in draft: PART_BILLED is missing although billed is above zero and below the price."
+ },
+ {
+  "name": "IN_DRAFT is listed only when the draft bucket is above zero",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "\"IN_DRAFT\": (self.drafted[key], self.drafted[key]),",
+  "new": "\"IN_DRAFT\": (result.in_draft, self.drafted[key]),",
+  "example": "Job 101 is fully billed at 1,000 and has another draft of 200: IN_DRAFT is missing, although the job has a draft line that is not zero."
+ },
+ {
+  "name": "NO_CHARGE_BILLED looks for a zero price instead of a no-charge job",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "(result.billed_above_price and job.no_charge, set())",
+  "new": "(result.billed_above_price and job.price == 0, set())",
+  "example": "Warranty job 101 is no_charge, still shows a price of 250 and was billed 250: NO_CHARGE_BILLED is missing and the job carries no warning at all."
+ },
+ {
+  "name": "ZERO_PRICE is listed on no-charge jobs",
+  "from": "separate agent",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "(not job.no_charge and job.price == 0, set())",
+  "new": "(job.price == 0, set())",
+  "example": "Warranty job 101 is no_charge with a price of 0: it is listed with ZERO_PRICE, which is only for billable jobs."
+ },
+ {
+  "name": "A blank sign-off cell counts as signed off",
+  "from": "separate agent",
+  "rule": "6.1",
+  "file": "rules.py",
+  "old": "if self.signoff_check and not self.says(job, \"signed_off\", YES):",
+  "new": "if self.signoff_check and self.says(job, \"signed_off\", NO):",
+  "example": "The signed_off cell of job 101 is blank: SIGNOFF_MISSING is not raised and 1,000 is ready to bill instead of check first."
+ },
+ {
+  "name": "The tax line of a held-back invoice holds the job it names",
+  "from": "separate agent",
+  "rule": "6.2",
+  "file": "rules.py",
+  "old": "named = header_jobs | {line.job for line in lines}",
+  "new": "named = header_jobs | {line.job for line in invoice.lines}",
+  "example": "Invoice 900 does not add up; its work line names job 101 and only its tax line names job 102: job 102 also gets PROBLEM_INVOICE and its 500 goes to check first instead of ready to bill."
+ },
+ {
+  "name": "A broken row holds every job whose number is part of a longer number in the row",
+  "from": "separate agent",
+  "rule": "6.2",
+  "file": "rules.py",
+  "old": "if job.number in row.texts:",
+  "new": "if any(job.number in cell for cell in row.raw):",
+  "example": "An invoice row for job 101 has one cell too many: job 10 of another customer is also held with PROBLEM_INVOICE because 10 is part of 101, so its 1,000 is check first instead of ready to bill."
+ },
+ {
+  "name": "Could cover subtracts negative lines instead of adding only amounts above zero",
+  "from": "separate agent",
+  "rule": "7.2",
+  "file": "rules.py",
+  "old": "self.could_cover[customer] += max(line.amount, 0)",
+  "new": "self.could_cover[customer] += line.amount",
+  "example": "Invoice 900 made out to Kite has no job number, with work of 800 and a credit of -300: could cover is 500 instead of 800, so the minimum unbilled is 500 instead of 200."
+ },
+ {
+  "name": "A held-back invoice made out to one customer is not set against the customer whose job it names",
+  "from": "separate agent",
+  "rule": "7.2",
+  "file": "rules.py",
+  "old": "                self.named_by[job.key].add((label, \"not used\"))\n                customers.add(job.customer_key)",
+  "new": "                self.named_by[job.key].add((label, \"not used\"))",
+  "example": "Invoice 900 is made out to Gem Ltd, has the unknown state 'sent' and names Gem's job 101 for 700: Gem is not on the customer list at all, instead of being listed with a could cover of 700 and a minimum of 300."
+ },
+ {
+  "name": "When could cover is unknown, the minimum is worked out from the part that is known",
+  "from": "separate agent",
+  "rule": "7.3",
+  "file": "rules.py",
+  "old": "at_least = 0 if unknown else max(amount - cover, 0)",
+  "new": "at_least = max(amount - self.could_cover[key], 0)",
+  "example": "The total of Gem's invoice for job 101 reads 'n/a', so could cover is unknown: the page says at least 1,000 is unbilled instead of zero."
+ },
+ {
+  "name": "A customer whose could cover is unknown is left off the customer list",
+  "from": "separate agent",
+  "rule": "7.4",
+  "file": "rules.py",
+  "old": "if amount and (unknown or cover):",
+  "new": "if amount and cover:",
+  "example": "The total of Gem's invoice for job 101 reads 'n/a', so could cover is unknown: Gem is missing from the customer list instead of being listed with a minimum of zero."
+ },
+ {
+  "name": "Posted money on a job finished after the cut-off is added to finished jobs in the control totals",
+  "from": "separate agent",
+  "rule": "8.1",
+  "file": "rules.py",
+  "old": "place = \"finished_jobs\" if key in self.finished else \"unfinished_jobs\"",
+  "new": "place = \"finished_jobs\" if job.finished else \"unfinished_jobs\"",
+  "example": "Job 101 finishes on 20 December, after the cut-off of 16 December, and has a posted deposit of 300: the 300 is under finished_jobs instead of unfinished_jobs."
+ },
+ {
+  "name": "Conflicting rows are counted as dropped duplicates in the control totals",
+  "from": "separate agent",
+  "rule": "8.2",
+  "file": "rules.py",
+  "old": "\"duplicate\" if code == \"DUPLICATE_DROPPED\" else \"problem\"",
+  "new": "\"duplicate\" if \"DUPLICATE\" in code else \"problem\"",
+  "example": "Invoice 900 is in the file with totals of 600 and 1,000: the two rows and their 1,600 are counted as duplicates instead of problems."
+ },
+ {
+  "name": "A thousands mark is accepted with fewer than three digits after it",
+  "from": "separate agent",
+  "rule": "files",
+  "file": "reader.py",
+  "old": "\"[0-9]{3})+\"",
+  "new": "\"[0-9]{1,3})+\"",
+  "example": "The mapping allows a comma as thousands mark and a price is typed as '12,50': it is read as 1,250 and shown as ready to bill, instead of being a BAD_AMOUNT problem."
+ },
+ {
+  "name": "A mapping file stops the tool from reading files that start with a byte order mark",
+  "from": "separate agent",
+  "rule": "files",
+  "file": "reader.py",
+  "old": "\"utf-8-sig\" if encoding.lower().replace(\"_\", \"-\") in (\"utf-8\", \"utf8\") else encoding",
+  "new": "encoding",
+  "example": "jobs.csv is saved by Excel as UTF-8 with a byte order mark and any mapping file is used: the run stops saying there is no column called 'job', instead of running."
+ },
+ {
+  "name": "The firm column may be missing from the lines or invoices file",
+  "from": "separate agent",
+  "rule": "files",
+  "file": "reader.py",
+  "old": "if with_firm and len(with_firm) != len(present):",
+  "new": "if with_firm and \"jobs\" not in with_firm:",
+  "example": "The jobs and invoices files have a firm column and the lines file does not: the run carries on, calls every line MISSING_ID and shows 0 billed on job 101, instead of stopping with a message."
+ },
+ {
+  "name": "The at least column shows the open amount",
+  "from": "reviewer of the report page",
+  "rule": "7.3",
+  "file": "page.py",
+  "old": "self.money(customer.at_least)",
+  "new": "self.money(customer.open)"
+ },
+ {
+  "name": "The above price column shows posted money",
+  "from": "reviewer of the report page",
+  "rule": "5.4",
+  "file": "page.py",
+  "old": "self.money(job.billed_above_price) if",
+  "new": "self.money(job.net_posted) if"
+ },
+ {
+  "name": "The waiting table lists ready jobs",
+  "from": "reviewer of the report page",
+  "rule": "5.3",
+  "file": "page.py",
+  "old": "jobs = self.with_amount(\"waiting\")",
+  "new": "jobs = self.with_amount(\"ready\")"
+ },
+ {
+  "name": "The label Ready to bill says Check first",
+  "from": "reviewer of the report page",
+  "rule": "5.3",
+  "file": "words.py",
+  "old": "\"ready\": \"Ready to bill\"",
+  "new": "\"ready\": \"Check first\""
+ },
+ {
+  "name": "The purchase order reason shows the sign-off text",
+  "from": "reviewer of the report page",
+  "rule": "6",
+  "file": "words.py",
+  "old": "\"PO_MISSING\": \"A purchase order is needed and none is on file.\"",
+  "new": "\"PO_MISSING\": \"The customer has not signed off the work.\""
+ },
+ {
+  "name": "Lost rows do not stop the run",
+  "from": "reviewer of the report page",
+  "rule": "8.2",
+  "file": "rules.py",
+  "old": "if count[\"lost\"]:",
+  "new": "if False:"
+ },
+ {
+  "name": "Five amounts that do not add back to the price do not stop the run",
+  "from": "reviewer of the report page",
+  "rule": "5",
+  "file": "rules.py",
+  "old": "if sum(parts) != due or min(parts) < 0:",
+  "new": "if False:"
+ },
+ {
+  "name": "Money above the price of one job holds no other job",
+  "from": "test author, for rules added after the review",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "if above:",
+  "new": "if False:"
+ },
+ {
+  "name": "Draft above price on one job holds no other job",
+  "from": "test author, for rules added after the review",
+  "rule": "6",
+  "file": "rules.py",
+  "old": "results[key].billed_above_price + results[key].draft_above_price",
+  "new": "results[key].billed_above_price"
+ },
+ {
+  "name": "Leading zeros make a job number look different",
+  "from": "test author, for rules added after the review",
+  "rule": "1",
+  "file": "rules.py",
+  "old": "return re.sub(r\"(?<![0-9])0+(?=[0-9])\", \"\", text)",
+  "new": "return text"
+ },
+ {
+  "name": "Several job numbers in one cell are not split",
+  "from": "test author, for rules added after the review",
+  "rule": "1",
+  "file": "rules.py",
+  "old": "[text, *re.split(r\"[\\s,;/&+]+\", text)]",
+  "new": "[text]"
+ },
+ {
+  "name": "The tax on the invoice row is used although a line shows tax",
+  "from": "test author, for rules added after the review",
+  "rule": "3.7",
+  "file": "rules.py",
+  "old": "and not any(line.type == \"tax\" for line in invoice.lines)",
+  "new": ""
+ },
+ {
+  "name": "A broken row holds only jobs whose number it shows",
+  "from": "test author, for rules added after the review",
+  "rule": "6.2",
+  "file": "rules.py",
+  "old": "elif name_key(job.customer) in names:",
+  "new": "elif False:"
+ },
+ {
+  "name": "The minimum ignores a possible price cut",
+  "from": "test author, for rules added after the review",
+  "rule": "7.2",
+  "file": "rules.py",
+  "old": "if \"CREDITED\" in reasons:",
+  "new": "if False:"
+ },
+ {
+  "name": "The minimum ignores a deposit that is missing",
+  "from": "test author, for rules added after the review",
+  "rule": "7.2",
+  "file": "rules.py",
+  "old": "if \"DEPOSIT_NOT_FOUND\" in reasons:",
+  "new": "if False:"
+ },
+ {
+  "name": "A void invoice recorded later is named as a bill",
+  "from": "test author, for rules added after the review",
+  "rule": "2.1",
+  "file": "rules.py",
+  "old": "row.get(\"status\").casefold() != \"void\"",
+  "new": "True"
+ },
+ {
+  "name": "An invoice dated after the cut-off is left out if there is no recorded column",
+  "from": "test author, for rules added after the review",
+  "rule": "2.2",
+  "file": "rules.py",
+  "old": "recorded = self.formats.date(row.get(\"recorded\"))\n        return",
+  "new": "recorded = self.formats.date(row.get(\"recorded\") or row.get(\"date\"))\n        return"
+ },
+ {
+  "name": "A firm in other capitals is another firm",
+  "from": "test author, for rules added after the review",
+  "rule": "1",
+  "file": "reader.py",
+  "old": "setdefault(name_key(row.get(\"firm\")), row.get(\"firm\"))",
+  "new": "setdefault(row.get(\"firm\"), row.get(\"firm\"))"
+ },
+ {
+  "name": "Headings must match in capitals",
+  "from": "test author, for rules added after the review",
+  "rule": "FILES.md",
+  "file": "reader.py",
+  "old": "return re.sub(r\"[\\s_]\", \"\", heading).casefold()",
+  "new": "return heading"
+ },
+ {
+  "name": "A time after the date makes the date unreadable",
+  "from": "test author, for rules added after the review",
+  "rule": "FILES.md",
+  "file": "reader.py",
+  "old": "text = TIME_OF_DAY.sub(\"\", text)",
+  "new": "pass"
+ }
+]

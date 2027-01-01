@@ -1,0 +1,23 @@
+firm,invoice,customer,date,recorded,status,total
+Example Heating,5001,Ash Dental,2026-12-03,2026-12-03,posted,2090.50
+Example Heating,5002,Birch Cafe,2026-12-04,2026-12-04,posted,1695.00
+Example Heating,5003,Garnet Garage,2026-12-09,2026-12-09,posted,791.00
+Example Heating,5004,Hollow Books,2026-11-20,2026-11-20,posted,565.00
+Example Heating,5005,Hollow Books,2026-12-10,2026-12-10,posted,1130.00
+Example Heating,5006,Iris Clinic,2026-11-25,2026-11-25,posted,678.00
+Example Heating,5007,Juniper Inn,2026-12-10,2026-12-10,void,0.00
+Example Heating,5008,Kelp Kitchen,2026-12-12,2026-12-12,posted,904.00
+Example Heating,5009,Larch Farm,2026-12-11,2026-12-11,posted,1017.00
+Example Heating,5010,Larch Farm,2026-12-14,2026-12-14,posted,1017.00
+Example Heating,5011,Moss Theatre,2026-12-18,2026-12-18,posted,2260.00
+Example Heating,5012,Nettle Gallery,2026-12-07,2026-12-07,posted,1130.00
+Example Heating,5013,Nettle Gallery,2026-12-11,2026-12-11,posted,-169.50
+Example Heating,5014,Oak Salon,2026-12-15,2026-12-18,posted,1808.00
+Example Heating,5015,Pine Daycare,2026-12-12,2026-12-12,draft,452.00
+Example Heating,5016,Quartz Print,2026-12-10,2026-12-10,posted,282.50
+Example Electric,9001,Rowan Market Ltd,2026-12-09,2026-12-09,posted,1356.00
+Example Electric,9002,Sage Motel,2026-12-11,2026-12-11,posted,1037.50
+Example Electric,9003,Thistle Toys,2026-12-04,2026-12-04,posted,135.60
+Example Electric,9004,Umber Library,2026-11-18,2026-11-18,posted,1130.00
+Example Electric,9005,Umber Library,2026-12-08,2026-12-08,posted,3390.00
+Example Electric,9006,Zinnia Spa,2026-12-04,2026-12-04,posted,293.80
