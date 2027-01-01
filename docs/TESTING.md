@@ -94,9 +94,9 @@ The last review found that the top line of the sample report was a job with an i
 
 ## Python versions
 
-Every test passes on Python 3.10.19, 3.11.14, 3.12.11, 3.13.10 and 3.14.9. All of these runs were on Windows 11.
+Every test passes on Python 3.10.19, 3.11.14, 3.12.11, 3.13.10 and 3.14.9 on Windows 11.
 
-The workflow in `.github/workflows/tests.yml` is set up to run the tests on Linux (Python 3.10 to 3.14) and Windows (3.14) after each push to `main` and on pull requests. It has not run yet, so Linux and Mac are untested.
+The workflow in `.github/workflows/tests.yml` runs the tests and both examples on Linux (Ubuntu, Python 3.10 to 3.14) and Windows (3.14) after each push to `main` and on pull requests. Its first run, on 1 January 2027, passed on all six. Mac is untested.
 
 ## What is not tested
 

@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0B1220?style=for-the-badge" alt="License: MIT"></a>
+  <a href="https://github.com/RZ-Logic/unbilled-jobs-check/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/RZ-Logic/unbilled-jobs-check/tests.yml?branch=main&style=for-the-badge&label=Tests&labelColor=0B1220" alt="Tests on GitHub: latest result"></a>
   <img src="https://img.shields.io/badge/Python-3.10_to_3.14-0B1220?style=for-the-badge" alt="Python 3.10 to 3.14">
   <img src="https://img.shields.io/badge/Packages_to_install-none-0B1220?style=for-the-badge" alt="Packages to install: none">
   <img src="https://img.shields.io/badge/AI_inside-none-0B1220?style=for-the-badge" alt="AI inside: none">
@@ -158,13 +159,13 @@ On invented data, yes. It has not been tried on real data. Details and how to re
 | A second version of the rules in SQL, compared on 40,000 random datasets | same answer on all of them, after unclear rules were rewritten |
 | Rules broken on purpose, one at a time, to see whether the tests notice | 41 of 45 breaks noticed on the first run, all written in a separate session that had not seen the tests; the 4 misses now have tests |
 | Reviews before publishing: logic, privacy and security, wording, first-time use, overall | nine serious faults, all changed, [listed here](docs/TESTING.md#what-the-reviews-found) |
-| Every test, on Python 3.10 to 3.14 | pass, on Windows; Linux and Mac not tried yet |
+| Every test, on Python 3.10 to 3.14 | pass, on Windows and Linux; Mac not tried |
 
 The reviews, the second version and the 45 breaks came from separate Claude sessions, not from people. The one that wrote the second version saw only the rules and the file layout. That catches slips and unclear rules. It does not prove the rules are the right ones, because the same family of models wrote both. The reviews showed why that matters: most of the nine faults were in the rules themselves, so both versions had them and agreed.
 
 ---
 
-## ⚖️ Limitations
+## 🚧 Limitations
 
 - **Invented data only.** The sample was made to contain awkward cases. Real exports will have some I did not think of.
 - **It cannot find a job that nobody marked as finished.** Calendars, time sheets and stock used are the places to look for those.
